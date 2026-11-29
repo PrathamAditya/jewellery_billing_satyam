@@ -3,6 +3,7 @@ import { financialYearOf } from "@jewellery/calc";
 import {
   MAX_PAYMENT_PAISE,
   indiaDate,
+  maskAadhaar,
   newId,
   nameSearchKey,
   paymentRemarksSchema,
@@ -257,6 +258,16 @@ async function respond(db: D1Database, anyId: string): Promise<PaymentResponse |
   for (const r of rows) parts.push(toResponse(r, await allocationsOf(db, r.id), await refundedOf(db, r.id), await chequeEventsOf(db, r.id)));
   const out = aggregate(parts);
   out.invoiceBalanceDuePaise = await invoiceBalanceDueOf(db, parts);
+  const lead = rows[0]!;
+  if (lead.customer_id) {
+    const cust = await db.prepare("SELECT customer_no, aadhaar FROM customers WHERE id = ?1").bind(lead.customer_id).first<{ customer_no: string; aadhaar: string | null }>();
+    if (cust) {
+      out.customerNo = cust.customer_no;
+      if (cust.aadhaar) out.payer.aadhaar = maskAadhaar(cust.aadhaar);
+    }
+  }
+  const orderRow = await db.prepare("SELECT o.order_no FROM payments p JOIN orders o ON o.id = p.order_id WHERE p.id = ?1").bind(lead.id).first<{ order_no: string }>();
+  if (orderRow) out.orderNo = orderRow.order_no;
   return out;
 }
 

@@ -58,7 +58,8 @@ export type OldGoldResponse = {
   receiptNo: string;
   receiptDate: string;
   customerId: string;
-  payer: { name: string; mobile: string | null; pan: string | null; address: string | null };
+  customerNo?: string | null;
+  payer: { name: string; mobile: string | null; pan: string | null; address: string | null; aadhaar?: string | null };
   treatment: OldGoldTreatment;
   treatmentLabel: string;
   status: string;
@@ -68,6 +69,7 @@ export type OldGoldResponse = {
   invoiceNo?: string | null;
   invoiceBalanceDuePaise?: number | null;
   orderId: string | null;
+  orderNo?: string | null;
   rows: OldGoldRowResponse[];
   originalPaise: number;
   roundOffPaise: number;

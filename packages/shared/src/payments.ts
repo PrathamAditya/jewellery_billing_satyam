@@ -126,7 +126,9 @@ export type PaymentResponse = {
   receiptNo: string | null;
   receiptDate: string;
   customerId: string | null;
-  payer: { name: string; mobile: string | null; pan: string | null; address: string | null };
+  customerNo?: string | null;
+  orderNo?: string | null;
+  payer: { name: string; mobile: string | null; pan: string | null; address: string | null; aadhaar?: string | null };
   mode: PaymentMode;
   reference: string | null;
   amountPaise: number;

@@ -222,6 +222,8 @@ export type InvoiceResponse = InvoiceSummary & {
   discounts: DiscountsBody | null;
   discountPaise: number;
   customerId: string | null;
+  customerNo?: string | null;
+  customerAadhaar?: string | null;
   customerAddress: string | null;
   customerPan: string | null;
   taxMode: "intra" | "inter";
