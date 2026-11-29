@@ -1,6 +1,18 @@
 import { Fragment, useLayoutEffect, useRef, useState } from "react";
-import { amountInWords, formatMoney, formatRoundOffPrint, formatWeightPrint, metalLine, paginateByUnits, rowUnits, type InvoiceResponse, type PaymentKind, type SettlementLine, type SettlementResponse } from "@jewellery/shared";
-import { Brand, Field, money, type Header } from "./common";
+import {
+  amountInWords,
+  formatMoney,
+  formatRoundOffPrint,
+  formatWeightPrint,
+  metalLine,
+  paginateByUnits,
+  rowUnits,
+  type InvoiceResponse,
+  type PaymentKind,
+  type SettlementLine,
+  type SettlementResponse,
+} from "@jewellery/shared";
+import { Brand, ShopDetails, money, type Header } from "./common";
 
 /** The calculation stored with the invoice (spec 012 R14). Only the fields printed here. */
 export type StoredCalc = {
@@ -58,157 +70,257 @@ export function InvoiceSheets({ invoice, settlement, header, copyLabel }: Invoic
 
 type Lines = InvoiceResponse["lines"];
 
-function FrontPage({ invoice, calc, header, copyLabel, rows, pageNo, isLast, pending = false }: { invoice: InvoiceResponse; calc: StoredCalc; header: Header; copyLabel: string; rows: Lines; pageNo: number; isLast: boolean; pending?: boolean }) {
-  const b = header.business;
-  const cityLine = [b.city, b.state, b.pincode].filter(Boolean).join(" ");
+function FrontPage({
+  invoice,
+  calc,
+  header,
+  copyLabel,
+  rows,
+  pageNo,
+  isLast,
+  pending = false,
+}: {
+  invoice: InvoiceResponse;
+  calc: StoredCalc;
+  header: Header;
+  copyLabel: string;
+  rows: Lines;
+  pageNo: number;
+  isLast: boolean;
+  pending?: boolean;
+}) {
+  const showMetal = header.print?.showMetalLine !== false;
   return (
     <div className="page">
       {invoice.voidedAt && <div className="void-stamp">VOID</div>}
-      <div className="watermark" />
       <div className="front-col">
-      <div className="front-main" data-front-main data-front-last={isLast ? "1" : "0"}>
-      <div className="flex justify-between items-start">
-        <Brand header={header} />
-        <div className="text-right">
-          <div className="label">{copyLabel}</div>
-          <div className="serif text-[22pt] leading-none mt-1">Tax Invoice</div>
-          <div className="text-[7pt] tracking-[0.2em] mt-1" style={{ color: "var(--print-gold)" }}>GST REGISTERED INVOICE</div>
-          <div className="label mt-1">Page {pageNo}</div>
-        </div>
-      </div>
-      <div className="text-[7.5pt] mt-2 flex flex-wrap gap-x-4" style={{ color: "#5a4a40" }}>
-        {b.addressLines.map((a) => <span key={a}>{a}</span>)}
-        {cityLine && <span>{cityLine}</span>}
-        {b.gstin && <span>GSTIN {b.gstin}</span>}
-        {b.pan && <span>PAN {b.pan}</span>}
-        <span>State code {b.stateCode}</span>
-        {b.phones.length > 0 && <span>{b.phones.join(" · ")}</span>}
-        {b.email && <span>{b.email}</span>}
-      </div>
-      <div className="rule mt-2" />
-
-      <div className="grid grid-cols-2 mt-2 border border-[var(--print-line)]">
-        <div className="p-2 border-r border-[var(--print-line)]">
-          <Field label="Invoice number">{invoice.invoiceNo}</Field>
-          {invoice.revisionNo > 1 && <div className="text-[7pt] mt-0.5">Revised (version {invoice.revisionNo})</div>}
-        </div>
-        <div className="p-2"><Field label="Invoice date">{niceDate(invoice.invoiceDate)}</Field></div>
-      </div>
-
-      <div className="mt-2 p-2 border border-[var(--print-line)]" style={{ background: "#f7f1e3" }}>
-        <div className="flex justify-between">
-          <div className="label">Billed to</div>
-          <div className="label">Retail buyer / consumer</div>
-        </div>
-        <div className="grid grid-cols-3 gap-2 mt-1">
-          <div>
-            <Field label="Name">{invoice.customerName}</Field>
-            <div className="text-[7pt] text-stone-600">INDIA</div>
-          </div>
-          {invoice.customerMobile && <Field label="Mobile">{invoice.customerMobile}</Field>}
-          {invoice.customerPan && <Field label="PAN">{invoice.customerPan}</Field>}
-        </div>
-        {invoice.customerAddress && <div className="mt-1"><Field label="Address">{invoice.customerAddress}</Field></div>}
-      </div>
-
-      <div className="flex justify-between items-baseline mt-3">
-        <div className="serif text-[12pt]">Particulars</div>
-        <div className="label">Goods &amp; services</div>
-      </div>
-      <table className="ptable mt-1">
-        <thead>
-          <tr>
-            <th>#</th><th>Description</th><th>HSN/SAC</th><th>Purity</th>
-            <th className="r">Gross wt. (g)</th><th className="r">Nett wt. (g)</th><th className="r">Wast./Pol. (g)</th><th className="r">Rate</th><th className="r">Amount</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((l) => (
-            <tr key={l.lineNo}>
-              <td>{l.lineNo}</td>
-              <td><div className="value" style={{ whiteSpace: "pre-line" }}>{l.description || "Item"}</div><div className="label">{metalLine(l.purity, l.hsn)}</div></td>
-              <td>{l.hsn}</td>
-              <td>{l.purity}</td>
-              <td className="r">{formatWeightPrint(l.grossWeightMg)}</td>
-              <td className="r">{formatWeightPrint(l.netWeightMg)}</td>
-              <td className="r">{l.polishMg > 0 ? formatWeightPrint(l.polishMg) : "-"}</td>
-              <td className="r">{pending ? "to be fixed" : `${formatMoney(l.displayRatePaisePerGram)}/g`}</td>
-              <td className="r">{pending ? "-" : money(l.amountPaise)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-
-      {isLast && pending ? (
-        <div className="mt-4 border border-dashed p-3 text-[8.5pt]" style={{ borderColor: "var(--print-gold)" }}>
-          <div className="label">Rate and amount to be fixed when paid</div>
-          <p className="mt-1 leading-snug">No amount is payable on this sheet. The gold rate of the day of payment, the GST and the total are written on the final invoice when the customer pays.</p>
-        </div>
-      ) : isLast ? (
-        <div className="grid grid-cols-2 gap-4 mt-4">
-          <div>
-            <div className="label">Invoice note and tax structure</div>
-            <p className="text-[7.5pt] mt-1 leading-snug">{header.texts.invoiceNote}</p>
-            <div className="mt-3 pl-2 border-l-2" style={{ borderColor: "var(--print-gold)" }}>
-              <div className="label">Amount in words</div>
-              <div className="serif text-[10pt] mt-1">{amountInWords(calc.payablePaise)}</div>
+        <div className="front-main" data-front-main data-front-last={isLast ? "1" : "0"}>
+          <header className="p-header">
+            <div>
+              <Brand header={header} />
+              <ShopDetails header={header} />
             </div>
-          </div>
-          <div>
-            <div className="label mb-1">GST invoice summary</div>
-            <table className="ptable">
-              <tbody>
-                {calc.groups.map((g) => (
-                  <Fragment key={g.gstRateBps}>
-                    <tr><td>Taxable goods value @ {percent(g.gstRateBps)}</td><td className="r">{money(g.taxablePaise)}</td></tr>
-                    {calc.taxMode === "intra" ? (
-                      <>
-                        <tr><td>CGST @ {percent(g.gstRateBps / 2)}</td><td className="r">{money(g.cgstPaise)}</td></tr>
-                        <tr><td>SGST @ {percent(g.gstRateBps / 2)}</td><td className="r">{money(g.sgstPaise)}</td></tr>
-                      </>
-                    ) : (
-                      <tr><td>IGST @ {percent(g.gstRateBps)}</td><td className="r">{money(g.igstPaise)}</td></tr>
-                    )}
-                  </Fragment>
-                ))}
-                <tr><td>Round off</td><td className="r">{formatRoundOffPrint(calc.roundOffPaise)}</td></tr>
-              </tbody>
-            </table>
-            <div className="total-box mt-2 flex justify-between items-center">
-              <div>
-                <div className="label" style={{ color: "#f1e6d2" }}>Total invoice value</div>
-                <div className="text-[7pt]">All taxes included</div>
+            <div className="p-invoice-title">
+              <div className="p-copy-label">{copyLabel}</div>
+              <h1>Tax Invoice</h1>
+              <div className="p-decorative-rule" style={{ marginLeft: "auto" }} />
+              <p>GST Registered Invoice</p>
+              <div className="p-page-number">Page {pageNo}</div>
+            </div>
+          </header>
+
+          <div className="p-meta">
+            <div className="p-meta-box">
+              <div className="label">Invoice Number</div>
+              <div className="value">
+                {invoice.invoiceNo}
+                {invoice.revisionNo > 1 && <span style={{ fontSize: "9px", fontWeight: 500, marginLeft: "6px", color: "#7c7467" }}>(Revised v{invoice.revisionNo})</span>}
               </div>
-              <div className="serif text-[17pt]">{money(calc.payablePaise)}</div>
+            </div>
+            <div className="p-meta-box">
+              <div className="label">Invoice Date</div>
+              <div className="value">{niceDate(invoice.invoiceDate)}</div>
             </div>
           </div>
-        </div>
-      ) : (
-        <div className="mt-4 text-[8pt] italic" style={{ color: "#7a6a5f" }}>Continued on the next page.</div>
-      )}
 
-      </div>
-      <div className="front-foot">
-        {isLast && (
-          <p className="text-[7.5pt] mb-2">Settlement details are printed on the reverse side. Quote invoice number {invoice.invoiceNo} for all future payments.</p>
-        )}
-        <div className="grid grid-cols-2 gap-4">
-          <div>
-            <div className="label">Bank and payment details</div>
-            <BankLines header={header} />
+          <div className="p-customer">
+            <div className="p-customer-head">
+              <div className="p-card-label">Billed To (Customer Details)</div>
+              <div className="p-customer-badge">Retail Buyer / Consumer</div>
+            </div>
+            <div className="p-customer-layout">
+              <div className="p-customer-primary">
+                <div className="p-customer-name">{invoice.customerName}</div>
+                <div className="p-customer-address">{invoice.customerAddress || "INDIA"}</div>
+              </div>
+              <div className="p-customer-grid">
+                {invoice.customerMobile && (
+                  <div className="p-c-field">
+                    <span className="p-c-label">Contact / Mobile</span>
+                    <span className="p-c-val">{invoice.customerMobile}</span>
+                  </div>
+                )}
+                {invoice.customerPan && (
+                  <div className="p-c-field">
+                    <span className="p-c-label">PAN Number</span>
+                    <span className="p-c-val">{invoice.customerPan}</span>
+                  </div>
+                )}
+                {invoice.customerAadhaar && (
+                  <div className="p-c-field">
+                    <span className="p-c-label">Aadhaar / ID Ref</span>
+                    <span className="p-c-val">{invoice.customerAadhaar}</span>
+                  </div>
+                )}
+                {invoice.customerNo && (
+                  <div className="p-c-field">
+                    <span className="p-c-label">Customer Ref.</span>
+                    <span className="p-c-val">{invoice.customerNo}</span>
+                  </div>
+                )}
+              </div>
+            </div>
           </div>
-          <div>
-            <div className="label">Terms and conditions</div>
-            <ol className="text-[7pt] leading-snug list-decimal pl-4">
-              {header.texts.invoiceTerms.map((t, i) => <li key={i}>{t}</li>)}
-            </ol>
+
+          <div className="p-section-head">
+            <h2>Particulars</h2>
+            <span>Goods &amp; Services</span>
           </div>
+
+          <table className="p-items">
+            <thead>
+              <tr>
+                <th style={{ width: "4%" }} className="center">#</th>
+                <th style={{ width: "26%" }}>Description</th>
+                <th style={{ width: "10%" }} className="center">HSN/SAC</th>
+                <th style={{ width: "10%" }} className="center">Purity</th>
+                <th style={{ width: "10%" }} className="right">Gross Wt.</th>
+                <th style={{ width: "10%" }} className="right">Nett Wt.</th>
+                <th style={{ width: "9%" }} className="right">Wast./Pol.</th>
+                <th style={{ width: "11%" }} className="right">Rate</th>
+                <th style={{ width: "10%" }} className="right">Amount</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((l) => (
+                <tr key={l.lineNo}>
+                  <td className="center">{l.lineNo}</td>
+                  <td>
+                    <div className="p-item-name">{l.description || "Item"}</div>
+                    {showMetal && <div className="p-item-note">{metalLine(l.purity, l.hsn)}</div>}
+                  </td>
+                  <td className="center">{l.hsn}</td>
+                  <td className="center">{l.purity}</td>
+                  <td className="right">{formatWeightPrint(l.grossWeightMg)} g</td>
+                  <td className="right">{formatWeightPrint(l.netWeightMg)} g</td>
+                  <td className="right">{l.polishMg > 0 ? `${formatWeightPrint(l.polishMg)} g` : "—"}</td>
+                  <td className="right">{pending ? "to be fixed" : `${formatMoney(l.displayRatePaisePerGram)}/g`}</td>
+                  <td className="right">
+                    {pending ? "—" : money(l.amountPaise)}
+                    {!pending && l.pricingMode === "separate" && l.stoneAmountPaise > 0 && (
+                      <div className="p-item-note">incl. stone {money(l.stoneAmountPaise)}</div>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+
+          {isLast && pending ? (
+            <div className="mt-4 border border-dashed p-3 text-[9.5px]" style={{ borderColor: "var(--print-gold)" }}>
+              <div className="label">Rate and amount to be fixed when paid</div>
+              <p className="mt-1 leading-snug">
+                No amount is payable on this sheet. The gold rate of the day of payment, the GST and the total are written on the final invoice when the customer pays.
+              </p>
+            </div>
+          ) : isLast ? (
+            <>
+              <div className="p-invoice-summary">
+                <div className="p-left-summary-col">
+                  <div className="p-note-panel">
+                    <div className="p-note-title">Invoice Note &amp; Tax Structure</div>
+                    <div className="p-note-text">{header.texts.invoiceNote}</div>
+                  </div>
+
+                  <div className="p-totals-words">
+                    <div className="p-words-title">Amount in Words</div>
+                    <div className="p-words-text">{amountInWords(calc.payablePaise)}</div>
+                  </div>
+                </div>
+
+                <div className="p-totals">
+                  <div className="p-total-heading">GST Invoice Summary</div>
+                  {invoice.discountPaise > 0 && (
+                    <div className="p-total-row">
+                      <span>Discount before GST</span>
+                      <strong>− {money(invoice.discountPaise)}</strong>
+                    </div>
+                  )}
+                  {calc.groups.map((g, idx) => (
+                    <Fragment key={g.gstRateBps}>
+                      {idx > 0 && <div className="p-divider" />}
+                      <div className="p-total-row">
+                        <span>{g.gstRateBps === 500 ? `Taxable Job Work (${percent(g.gstRateBps)})` : `Taxable Goods Value (${percent(g.gstRateBps)})`}</span>
+                        <strong>{money(g.taxablePaise)}</strong>
+                      </div>
+                      {calc.taxMode === "intra" ? (
+                        <>
+                          <div className="p-total-row">
+                            <span>CGST @ {percent(g.gstRateBps / 2)}</span>
+                            <strong>{money(g.cgstPaise)}</strong>
+                          </div>
+                          <div className="p-total-row">
+                            <span>SGST @ {percent(g.gstRateBps / 2)}</span>
+                            <strong>{money(g.sgstPaise)}</strong>
+                          </div>
+                        </>
+                      ) : (
+                        <div className="p-total-row">
+                          <span>IGST @ {percent(g.gstRateBps)}</span>
+                          <strong>{money(g.igstPaise)}</strong>
+                        </div>
+                      )}
+                    </Fragment>
+                  ))}
+                  <div className="p-divider" />
+                  <div className="p-total-row">
+                    <span>Round Off</span>
+                    <strong>{formatRoundOffPrint(calc.roundOffPaise)}</strong>
+                  </div>
+
+                  <div className="p-grand-total-card">
+                    <div className="p-gt-top">
+                      <span className="p-gt-label">Total invoice value</span>
+                      <span className="p-gt-pill">All Taxes Inc.</span>
+                    </div>
+                    <div className="p-gt-main">
+                      <span className="p-gt-currency">₹</span>
+                      <span className="p-gt-figure">{formatMoney(calc.payablePaise).replace(/^₹\s*/, "")}</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="p-callout">
+                <strong>Settlement details are printed on the reverse side.</strong>
+                <span>Quote Invoice No. {invoice.invoiceNo} for all future payments.</span>
+              </div>
+            </>
+          ) : (
+            <div className="mt-3 text-[9.5px] italic" style={{ color: "#7c7467" }}>
+              Continued on the next page.
+            </div>
+          )}
         </div>
-        <div className="flex justify-between items-end mt-3 text-[6.5pt]" style={{ color: "#7a6a5f" }}>
-          <span>This is a computer-generated tax invoice.</span>
-          <span className="label sign-line" style={{ color: "var(--print-ink)" }}>Authorised signatory</span>
+
+        <div className="front-foot">
+          {isLast && (
+            <div className="p-info">
+              <div className="p-info-box">
+                <div className="p-info-title">Bank / Payment Details</div>
+                <BankLines header={header} />
+              </div>
+
+              <div className="p-info-box">
+                <div className="p-info-title">Terms &amp; Conditions</div>
+                <div className="p-info-text">
+                  {header.texts.invoiceTerms.map((t, i) => (
+                    <div key={i}>
+                      {i + 1}. {t}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+          <footer className="p-footer">
+            <div className="p-footer-disclaimer">This is a computer-generated tax invoice.</div>
+            <div className="p-signature">
+              <div className="p-signature-line">Authorised Signatory</div>
+            </div>
+          </footer>
         </div>
-      </div>
       </div>
     </div>
   );
@@ -221,109 +333,265 @@ function settlementKindOf(l: SettlementLine): PaymentKind {
   return "invoice_payment";
 }
 
-function SettlementPage({ invoice, calc, header, settlement }: { invoice: InvoiceResponse; calc: StoredCalc; header: Header; settlement: SettlementResponse | null }) {
+function SettlementPage({
+  invoice,
+  calc,
+  header,
+  settlement,
+}: {
+  invoice: InvoiceResponse;
+  calc: StoredCalc;
+  header: Header;
+  settlement: SettlementResponse | null;
+}) {
   const lines = settlement?.lines ?? [];
   const creditLines = settlement?.creditLines ?? [];
-  const received = settlement?.receivedPaise ?? 0;
   const balance = settlement?.balanceDuePaise ?? calc.payablePaise;
 
+  const oldGoldLines = lines.filter((l) => settlementKindOf(l) === "old_gold");
   const advanceLines = lines.filter((l) => {
     const k = settlementKindOf(l);
     return k === "advance" || k === "opening_advance";
   });
-  const oldGoldLines = lines.filter((l) => settlementKindOf(l) === "old_gold");
   const paymentLines = lines.filter((l) => {
     const k = settlementKindOf(l);
     return k === "at_sale" || k === "invoice_payment";
   });
 
-  const section = (title: string, subtitle: string, totalLabel: string, rows: SettlementLine[], extraCredits = false) => {
-    const sub = rows.reduce((s, l) => s + l.amountPaise, 0) + (extraCredits ? creditLines.reduce((s, c) => s + c.amountPaise, 0) : 0);
-    return (
-      <div className="mt-2.5">
-        <div className="flex justify-between items-baseline">
-          <div className="serif text-[11pt] font-semibold">{title}</div>
-          <div className="label">{subtitle}</div>
-        </div>
-        <table className="ptable mt-0.5">
-          <thead>
-            <tr><th>Date</th><th>Mode</th><th>Reference / transaction no.</th><th>Type</th><th className="r">Amount</th></tr>
-          </thead>
-          <tbody>
-            {rows.map((l) => (
-              <tr key={l.allocationId}>
-                <td>{niceDate(l.date)}</td>
-                <td>{l.mode}</td>
-                <td>{l.reference}{l.fromCustomer ? ` (of ${l.fromCustomer})` : ""}</td>
-                <td>{l.type}</td>
-                <td className="r">{money(l.amountPaise)}</td>
-              </tr>
-            ))}
-            {extraCredits && creditLines.map((c) => (
-              <tr key={c.applicationId}>
-                <td>{niceDate(c.date)}</td>
-                <td>Credit</td>
-                <td>{c.creditNoteNo}</td>
-                <td>Credit note</td>
-                <td className="r">{money(c.amountPaise)}</td>
-              </tr>
-            ))}
-            {rows.length === 0 && (!extraCredits || creditLines.length === 0) && (
-              <tr><td colSpan={5} style={{ color: "#7a6a5f" }}>Nothing received yet</td></tr>
-            )}
-            <tr><td colSpan={4} className="value">{totalLabel}</td><td className="r value">{money(sub)}</td></tr>
-          </tbody>
-        </table>
-      </div>
-    );
-  };
+  const oldGoldTotal = oldGoldLines.reduce((s, l) => s + l.amountPaise, 0);
+  const advanceTotal = advanceLines.reduce((s, l) => s + l.amountPaise, 0);
+  const paymentTotal = paymentLines.reduce((s, l) => s + l.amountPaise, 0);
+  const creditTotal = creditLines.reduce((s, c) => s + c.amountPaise, 0);
+  const received = settlement?.receivedPaise ?? oldGoldTotal + advanceTotal + paymentTotal + creditTotal;
+
+  const oldGoldRefs = [...new Set(oldGoldLines.map((l) => l.reference).filter((r) => r && r !== "-"))].join(", ");
+  const orderRefs = [...new Set(lines.map((l) => l.orderNo).filter((r): r is string => Boolean(r)))].join(", ");
+  const advanceRefs = [...new Set(advanceLines.map((l) => l.receiptNo ?? l.reference).filter((r) => r && r !== "-"))].join(", ");
+  const paymentRefs = [...new Set(paymentLines.map((l) => l.receiptNo ?? l.reference).filter((r) => r && r !== "-"))].join(", ");
 
   return (
     <div className="page">
-      <div className="watermark" />
-      <div className="flex justify-between items-start">
-        <div>
-          <div className="serif text-[20pt] leading-none">Settlement and Payment Record</div>
-          <div className="text-[7pt] tracking-[0.2em] mt-1" style={{ color: "var(--print-gold)" }}>REVERSE SIDE · LINKED TO THE TAX INVOICE</div>
+      <div>
+        <div className="p-back-title">
+          <div>
+            <h1>Settlement and Payment Record</h1>
+            <div className="p-decorative-rule" />
+            <div className="p-back-sub">Reverse side · Linked to the tax invoice</div>
+          </div>
+          <div className="p-back-meta">
+            Invoice No.: <strong>{invoice.invoiceNo}</strong>
+            <br />
+            Invoice Date: <strong>{niceDate(invoice.invoiceDate)}</strong>
+            <br />
+            Customer: <strong>{invoice.customerName}</strong>
+            <div className="p-page-number">Page 1</div>
+          </div>
         </div>
-        <div className="text-right text-[8pt]">
-          <div>Invoice no. <strong>{invoice.invoiceNo}</strong></div>
-          <div>Invoice date <strong>{niceDate(invoice.invoiceDate)}</strong></div>
-          <div>Customer <strong>{invoice.customerName}</strong></div>
-          <div className="label mt-0.5">Page 1</div>
+
+        {/* OLD GOLD */}
+        <div className="p-back-section">
+          <div className="p-back-section-head">
+            <h2>Old Gold / Old Jewellery</h2>
+            <span>Settlement adjustment</span>
+          </div>
+          <div className="p-back-content">
+            <table className="p-data-table">
+              <thead>
+                <tr>
+                  <th style={{ width: "24%" }}>Date</th>
+                  <th>Reference / Receipt No.</th>
+                  <th className="right" style={{ width: "26%" }}>Amount</th>
+                </tr>
+              </thead>
+              <tbody>
+                {oldGoldLines.map((l) => (
+                  <tr key={l.allocationId}>
+                    <td>{niceDate(l.date)}</td>
+                    <td>
+                      {l.reference}
+                      {l.fromCustomer ? ` (of ${l.fromCustomer})` : ""}
+                    </td>
+                    <td className="right">{money(l.amountPaise)}</td>
+                  </tr>
+                ))}
+                {oldGoldLines.length === 0 && (
+                  <tr>
+                    <td colSpan={3} style={{ color: "#7c7467" }}>Nothing received yet</td>
+                  </tr>
+                )}
+                <tr className="p-settlement-table-total">
+                  <td colSpan={2}>Total old gold value</td>
+                  <td className="right">{money(oldGoldTotal)}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </div>
-      </div>
-      <div className="rule mt-2" />
 
-      {section("Advance", "Advances applied to this invoice", "Total advance", advanceLines, true)}
-      {section("Old Gold", "Old gold adjusted against this invoice", "Total old gold", oldGoldLines)}
-      {section("Payment", "Payments received against this invoice", "Total payment", paymentLines)}
-
-      {settlement?.advanceReference && <p className="text-[8pt] mt-2"><span className="label">Advance / payment reference</span> {settlement.advanceReference}</p>}
-
-      <div className="grid grid-cols-2 gap-4 mt-3">
-        <div className="p-3 border border-[var(--print-line)]" style={{ background: "#f7f1e3" }}>
-          <div className="label">Settlement note</div>
-          <p className="text-[7.5pt] mt-1">{header.texts.settlementNote}</p>
-          {(settlement?.autoNote ?? []).map((n) => <p key={n} className="text-[7.5pt] mt-1">{n}</p>)}
-          {settlement?.remarks && <p className="text-[7.5pt] mt-2"><span className="label">Remarks</span><br />{settlement.remarks}</p>}
+        {/* ADVANCE */}
+        <div className="p-back-section">
+          <div className="p-back-section-head">
+            <h2>Advance Payments</h2>
+            <span>Received before / against sale</span>
+          </div>
+          <div className="p-back-content">
+            <table className="p-data-table">
+              <thead>
+                <tr>
+                  <th style={{ width: "18%" }}>Date</th>
+                  <th style={{ width: "16%" }}>Mode</th>
+                  <th style={{ width: "25%" }}>Reference / Transaction No.</th>
+                  <th style={{ width: "21%" }}>Type</th>
+                  <th className="right" style={{ width: "20%" }}>Amount</th>
+                </tr>
+              </thead>
+              <tbody>
+                {advanceLines.map((l) => (
+                  <tr key={l.allocationId}>
+                    <td>{niceDate(l.date)}</td>
+                    <td>{l.mode}</td>
+                    <td>
+                      {l.reference}
+                      {l.fromCustomer ? ` (of ${l.fromCustomer})` : ""}
+                    </td>
+                    <td>{l.type}</td>
+                    <td className="right">{money(l.amountPaise)}</td>
+                  </tr>
+                ))}
+                {advanceLines.length === 0 && (
+                  <tr>
+                    <td colSpan={5} style={{ color: "#7c7467" }}>Nothing received yet</td>
+                  </tr>
+                )}
+                <tr className="p-settlement-table-total">
+                  <td colSpan={4}>Total advance payments</td>
+                  <td className="right">{money(advanceTotal)}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </div>
-        <div>
-          <table className="ptable">
-            <tbody>
-              <tr><td>Invoice value</td><td className="r">{money(calc.payablePaise)}</td></tr>
-              <tr><td>Less: total received</td><td className="r">{money(received)}</td></tr>
-            </tbody>
-          </table>
-          <div className="total-box mt-2 flex justify-between items-center">
-            <div className="label" style={{ color: "#f1e6d2" }}>Balance due</div>
-            <div className="serif text-[16pt]">{money(balance)}</div>
+
+        {/* PAYMENTS RECEIVED */}
+        <div className="p-back-section">
+          <div className="p-back-section-head">
+            <h2>Payments Received</h2>
+            <span>At Sale / Post-Delivery Receipts</span>
+          </div>
+          <div className="p-back-content">
+            <table className="p-data-table">
+              <thead>
+                <tr>
+                  <th style={{ width: "18%" }}>Date</th>
+                  <th style={{ width: "18%" }}>Mode</th>
+                  <th style={{ width: "25%" }}>Reference / Transaction No.</th>
+                  <th style={{ width: "19%" }}>Type</th>
+                  <th className="right" style={{ width: "20%" }}>Amount</th>
+                </tr>
+              </thead>
+              <tbody>
+                {paymentLines.map((l) => (
+                  <tr key={l.allocationId}>
+                    <td>{niceDate(l.date)}</td>
+                    <td>{l.mode}</td>
+                    <td>
+                      {l.reference}
+                      {l.fromCustomer ? ` (of ${l.fromCustomer})` : ""}
+                    </td>
+                    <td>{l.type}</td>
+                    <td className="right">{money(l.amountPaise)}</td>
+                  </tr>
+                ))}
+                {paymentLines.length === 0 && (
+                  <tr>
+                    <td colSpan={5} style={{ color: "#7c7467" }}>Nothing received yet</td>
+                  </tr>
+                )}
+                <tr className="p-settlement-table-total">
+                  <td colSpan={4}>Total payments received</td>
+                  <td className="right">{money(paymentTotal)}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        {/* REFERENCES */}
+        <div className="p-reference-grid">
+          <div className="p-reference-box">
+            <div className="label">Old Gold Receipt</div>
+            <div className="p-reference-value">{oldGoldRefs || "—"}</div>
+          </div>
+          <div className="p-reference-box">
+            <div className="label">Order / Job Reference</div>
+            <div className="p-reference-value">{orderRefs || "—"}</div>
+          </div>
+          <div className="p-reference-box">
+            <div className="label">Advance Reference</div>
+            <div className="p-reference-value">{advanceRefs || settlement?.advanceReference || "—"}</div>
+          </div>
+          <div className="p-reference-box">
+            <div className="label">Payment Reference</div>
+            <div className="p-reference-value">{paymentRefs || "—"}</div>
+          </div>
+        </div>
+
+        {/* FINAL SETTLEMENT */}
+        <div className="p-settlement-final">
+          <div className="p-settlement-note">
+            <strong>Settlement Note</strong>
+            <br />
+            {header.texts.settlementNote}
+            {(settlement?.autoNote ?? []).map((n) => (
+              <div key={n} style={{ marginTop: "4px" }}>{n}</div>
+            ))}
+            {settlement?.remarks && (
+              <div style={{ marginTop: "6px" }}>
+                <strong>Remarks:</strong> {settlement.remarks}
+              </div>
+            )}
+          </div>
+
+          <div className="p-settlement-total">
+            <div className="p-settle-row">
+              <span>Invoice Value</span>
+              <strong>{money(calc.payablePaise)}</strong>
+            </div>
+            <div className="p-settle-row">
+              <span>Less: Old Gold / Jewellery</span>
+              <strong>{money(oldGoldTotal)}</strong>
+            </div>
+            <div className="p-settle-row">
+              <span>Less: Advance Received</span>
+              <strong>{money(advanceTotal)}</strong>
+            </div>
+            <div className="p-settle-row">
+              <span>Less: Payments Received</span>
+              <strong>{money(paymentTotal)}</strong>
+            </div>
+            <div className="p-settle-row">
+              <span>Less: Credit Notes / Sales Returns</span>
+              <strong>{money(creditTotal)}</strong>
+            </div>
+            <div className="p-settle-row">
+              <span>Less: Settlement Discounts / Waivers</span>
+              <strong>{money(0)}</strong>
+            </div>
+            <div className="p-settle-row">
+              <span><strong>Total Received / Adjusted</strong></span>
+              <strong>{money(received)}</strong>
+            </div>
+            <div className="p-settle-divider" />
+            <div className="p-balance-box">
+              <span>Balance Due</span>
+              <span>{money(balance)}</span>
+            </div>
           </div>
         </div>
       </div>
 
-      <div className="absolute left-[12mm] right-[12mm] bottom-[10mm] flex justify-end">
-        <span className="label sign-line" style={{ color: "var(--print-ink)" }}>Authorised signatory</span>
+      <div className="p-back-signature">
+        <div className="p-signature-line">Authorised Signatory</div>
       </div>
     </div>
   );
@@ -331,13 +599,19 @@ function SettlementPage({ invoice, calc, header, settlement }: { invoice: Invoic
 
 function BankLines({ header }: { header: Header }) {
   const bk = header.bank;
-  const lines = [
-    bk.accountName && `Account name: ${bk.accountName}`,
-    bk.bankName && `Bank: ${bk.bankName}`,
-    bk.accountNo && `A/C no.: ${bk.accountNo}`,
+  const parts = [
+    bk.accountName && `Account Name: ${bk.accountName}`,
+    bk.bankName && `Bank Name: ${bk.bankName}`,
+    bk.accountNo && `A/C No.: ${bk.accountNo}`,
     bk.ifsc && `IFSC: ${bk.ifsc}`,
     bk.upiId && `UPI ID: ${bk.upiId}`,
   ].filter((l): l is string => Boolean(l));
-  if (lines.length === 0) return null;
-  return <div className="text-[7.5pt] leading-snug">{lines.map((l) => <div key={l}>{l}</div>)}</div>;
+  if (parts.length === 0) return <div className="p-info-text">—</div>;
+  return (
+    <div className="p-info-text">
+      {parts.map((l) => (
+        <div key={l}>{l}</div>
+      ))}
+    </div>
+  );
 }

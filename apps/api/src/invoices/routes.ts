@@ -5,6 +5,7 @@ import {
   cleanMobile,
   indiaDate,
   invoiceRequestSchema,
+  maskAadhaar,
   nameSearchKey,
   newId,
   voidInvoiceSchema,
@@ -643,7 +644,15 @@ invoiceRoutes.get("/:id", async (c) => {
   if (!row) return c.json({ error: "not_found" }, 404);
   const wanted = c.req.query("revision");
   if (wanted === undefined || Number(wanted) === row.revision_no) {
-    return c.json({ ...toResponse(row, await loadLines(db, row.id, row.revision_no), false, await receivedOf(db, row.id)), ...(await pendingFigures(db, row)) });
+    const cust = row.customer_id
+      ? await db.prepare("SELECT customer_no, aadhaar FROM customers WHERE id = ?1").bind(row.customer_id).first<{ customer_no: string; aadhaar: string | null }>()
+      : null;
+    return c.json({
+      ...toResponse(row, await loadLines(db, row.id, row.revision_no), false, await receivedOf(db, row.id)),
+      ...(await pendingFigures(db, row)),
+      customerNo: cust?.customer_no ?? null,
+      customerAadhaar: cust?.aadhaar ? maskAadhaar(cust.aadhaar) : null,
+    });
   }
 
   const n = Number(wanted);

@@ -4,6 +4,7 @@ import {
   OLD_GOLD_STATUS,
   OLD_GOLD_TREATMENT_LABEL,
   indiaDate,
+  maskAadhaar,
   newId,
   nameSearchKey,
   oldGoldRequestSchema,
@@ -110,12 +111,15 @@ async function viewOf(db: D1Database, r: DbReceipt): Promise<OldGoldResponse> {
       }
     }
   }
+  const cust = await db.prepare("SELECT customer_no, aadhaar FROM customers WHERE id = ?1").bind(r.customer_id).first<{ customer_no: string; aadhaar: string | null }>();
+  const orderRow = r.order_id ? await db.prepare("SELECT order_no FROM orders WHERE id = ?1").bind(r.order_id).first<{ order_no: string }>() : null;
   return {
     id: r.id,
     receiptNo: r.receipt_no,
     receiptDate: r.receipt_date,
     customerId: r.customer_id,
-    payer: { name: r.payer_name, mobile: r.payer_mobile, pan: r.payer_pan, address: r.payer_address },
+    customerNo: cust?.customer_no ?? null,
+    payer: { name: r.payer_name, mobile: r.payer_mobile, pan: r.payer_pan, address: r.payer_address, aadhaar: cust?.aadhaar ? maskAadhaar(cust.aadhaar) : null },
     treatment: r.treatment,
     treatmentLabel: OLD_GOLD_TREATMENT_LABEL[r.treatment],
     status: OLD_GOLD_STATUS[r.treatment],
@@ -125,6 +129,7 @@ async function viewOf(db: D1Database, r: DbReceipt): Promise<OldGoldResponse> {
     invoiceNo,
     invoiceBalanceDuePaise,
     orderId: r.order_id,
+    orderNo: orderRow?.order_no ?? null,
     rows: lines.map<OldGoldRowResponse>((l) => ({ lineNo: l.line_no, description: l.description, grossMg: l.gross_mg, lessMg: l.less_mg, netMg: l.net_mg, karat: l.karat, purityBps: l.purity_bps, rateKgPaise: l.rate_paise_per_kg, amountPaise: l.amount_paise })),
     originalPaise: r.original_paise,
     roundOffPaise: r.round_off_paise,

@@ -1,6 +1,17 @@
 import { Fragment, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { MODE_LABEL, amountInWords, formatMoney, formatRoundOffPrint, formatWeightPrint, paginateByUnits, rowUnits, type OldGoldResponse, type PaymentResponse } from "@jewellery/shared";
-import { Brand, Field, money, type Header } from "./common";
+import {
+  MODE_LABEL,
+  amountInWords,
+  formatMoney,
+  formatRoundOffPrint,
+  formatWeightPrint,
+  paginateByUnits,
+  rowUnits,
+  type OldGoldResponse,
+  type PaymentMode,
+  type PaymentResponse,
+} from "@jewellery/shared";
+import { Brand, ShopDetails, money, type Header } from "./common";
 import { niceDate } from "./InvoicePrint";
 
 /** Spec 014 R18: the payment type words printed on the receipt. */
@@ -12,190 +23,368 @@ const PAYMENT_TYPE: Record<PaymentResponse["kind"], string> = {
   old_gold: "Old Gold",
 };
 
+const REF_PREFIX: Record<PaymentMode, string> = {
+  cash: "Ref:",
+  upi: "Txn:",
+  card: "Ref:",
+  cheque: "Cheque No.:",
+  bank_transfer: "UTR:",
+  old_gold: "Ref:",
+};
+
 /** Spec 014 R19: rate per gram from the stored rate per kg (paise). */
 const ratePerGram = (rateKgPaise: number) => formatMoney(Math.round(rateKgPaise / 1000));
 
-/** Spec 014 R18: payment receipt on A5 landscape paper, matching the reference PDF design. */
+/** Spec 014 R18: payment receipt on A5 landscape paper, matching payment-receipt.html. */
 export function PaymentReceipt({ p, header, copyLabel }: { p: PaymentResponse; header: Header; copyLabel: string }) {
-  const against = [...new Set(p.allocations.filter((a) => !a.reversed).map((a) => a.invoiceNo).filter((n): n is string => Boolean(n)))].join(", ") || "-";
+  const invoiceRefs = [...new Set(p.allocations.filter((a) => !a.reversed).map((a) => a.invoiceNo).filter((n): n is string => Boolean(n)))].join(", ");
   const summary = p.advanceSummary;
   const hasBalanceDue = p.invoiceBalanceDuePaise !== null && p.invoiceBalanceDuePaise !== undefined;
   const isAdvanceReceipt = p.kind === "advance" || p.kind === "opening_advance" || p.kind === "old_gold";
+  const againstText = invoiceRefs || p.orderNo || "-";
+
   return (
-    <div className="receipt-a5">
+    <div className="receipt-a5 receipt-a5--payment">
       {p.voided && <div className="void-stamp small">VOID</div>}
-      <div className="watermark" />
       <div className="receipt-col">
         <div className="receipt-main">
-          <div className="flex justify-between items-start">
-            <Brand header={header} />
-            <div className="text-right">
-              <div className="label">{copyLabel}</div>
-              <div className="serif text-[18pt] leading-none mt-0.5">Payment Receipt</div>
-              <div className="text-[6.5pt] tracking-[0.2em] mt-1" style={{ color: "var(--print-gold)" }}>PAYMENT ACKNOWLEDGEMENT</div>
+          <header className="p-header">
+            <div>
+              <Brand header={header} />
+              <ShopDetails header={header} />
+            </div>
+            <div className="p-receipt-title">
+              <div className="p-copy-label">{copyLabel}</div>
+              <h1>Payment Receipt</h1>
+              <div className="p-decorative-rule" />
+              <p>Payment Acknowledgement</p>
+            </div>
+          </header>
+
+          <div className="p-meta">
+            <div className="p-meta-box">
+              <div className="label">Receipt Number</div>
+              <div className="value">{p.receiptNo}</div>
+            </div>
+            <div className="p-meta-box">
+              <div className="label">Receipt Date</div>
+              <div className="value">{niceDate(p.receiptDate)}</div>
             </div>
           </div>
-          <div className="rule mt-2" />
 
-          <div className="grid grid-cols-2 gap-3 mt-1.5 pb-1.5 border-b border-[var(--print-line)]">
-            <Field label="Receipt number">{p.receiptNo}</Field>
-            <Field label="Receipt date">{niceDate(p.receiptDate)}</Field>
-          </div>
-
-          <div className="mt-1.5 p-2 border border-[var(--print-line)]" style={{ background: "#f7f1e3" }}>
-            <div className="flex justify-between items-center">
-              <div className="label" style={{ color: "var(--print-gold)" }}>Received from (customer details)</div>
-              <div className="label">Payment received</div>
+          <div className="p-customer">
+            <div className="p-customer-head">
+              <div className="p-card-label">Received From (Customer Details)</div>
+              <div className="p-customer-badge">Payment Received</div>
             </div>
-            <div className="grid grid-cols-3 gap-2 mt-1">
-              <div>
-                <div className="serif text-[11pt] font-semibold leading-tight">{p.payer.name}</div>
-                <div className="text-[7pt] text-stone-600">INDIA</div>
+            <div className="p-customer-layout">
+              <div className="p-customer-primary">
+                <div className="p-customer-name">{p.payer.name}</div>
+                <div className="p-customer-address">{p.payer.address || "INDIA"}</div>
               </div>
-              {p.payer.mobile && <Field label="Contact / mobile">{p.payer.mobile}</Field>}
-              {p.payer.pan && <Field label="PAN number">{p.payer.pan}</Field>}
+              <div className="p-customer-grid">
+                {p.payer.mobile && (
+                  <div className="p-c-field">
+                    <span className="p-c-label">Contact / Mobile</span>
+                    <span className="p-c-val">{p.payer.mobile}</span>
+                  </div>
+                )}
+                {p.payer.pan && (
+                  <div className="p-c-field">
+                    <span className="p-c-label">PAN Number</span>
+                    <span className="p-c-val">{p.payer.pan}</span>
+                  </div>
+                )}
+                {p.customerNo && (
+                  <div className="p-c-field">
+                    <span className="p-c-label">Customer Ref.</span>
+                    <span className="p-c-val">{p.customerNo}</span>
+                  </div>
+                )}
+                {p.payer.aadhaar && (
+                  <div className="p-c-field">
+                    <span className="p-c-label">Aadhaar / ID Ref</span>
+                    <span className="p-c-val">{p.payer.aadhaar}</span>
+                  </div>
+                )}
+              </div>
             </div>
           </div>
 
-          <div className="flex justify-between items-baseline mt-2">
-            <div className="serif text-[11pt] font-semibold">Payment Details</div>
-            <div className="label">{isAdvanceReceipt ? "Advance receipt" : "Payment receipt"}</div>
+          <div className="p-section-head">
+            <h2>Payment Details</h2>
+            <span>{isAdvanceReceipt ? "Advance Receipt" : "Receipt Record"}</span>
           </div>
-          <table className="ptable mt-0.5">
+
+          <table className="p-receipt-table">
             <thead>
-              <tr><th>Particular</th><th>Payment mode</th><th>{isAdvanceReceipt && against === "-" ? "Against order" : "Against"}</th><th className="r">Amount</th></tr>
+              <tr>
+                <th style={{ width: "33%" }}>Particular</th>
+                <th style={{ width: "24%" }}>Payment Mode</th>
+                <th style={{ width: "25%" }}>{isAdvanceReceipt && !invoiceRefs ? "Against Order" : "Against Invoice"}</th>
+                <th className="right" style={{ width: "18%" }}>Amount</th>
+              </tr>
             </thead>
             <tbody>
               {p.modeLines.map((l, i) => (
                 <tr key={l.id}>
-                  <td>{p.modeLines.length > 1 ? `Payment received (${i + 1} of ${p.modeLines.length})` : "Payment received"}</td>
                   <td>
-                    <span className="font-semibold">{MODE_LABEL[l.mode]}</span>
-                    {l.voided && p.modeLines.length > 1 ? " · VOID" : ""}
-                    {l.reference && <div className="text-[7pt] text-stone-600">Txn: {l.reference}</div>}
+                    <strong>{p.modeLines.length > 1 ? `Payment received (${i + 1} of ${p.modeLines.length})` : "Payment Received"}</strong>
                   </td>
-                  <td>{i === 0 ? against : ""}</td>
-                  <td className="r font-semibold">{money(l.amountPaise)}</td>
+                  <td>
+                    <span>{MODE_LABEL[l.mode]}</span>
+                    {l.voided && p.modeLines.length > 1 ? " · VOID" : ""}
+                    {l.reference && (
+                      <div className="p-ref-sub">
+                        {REF_PREFIX[l.mode]} {l.reference}
+                      </div>
+                    )}
+                  </td>
+                  <td>{i === 0 ? againstText : ""}</td>
+                  <td className="right">{money(l.amountPaise)}</td>
                 </tr>
               ))}
             </tbody>
           </table>
 
-          <div className="mt-2 p-2 border border-[var(--print-gold)] rounded" style={{ background: "#f7f1e3" }}>
-            <div className="flex justify-between items-center gap-3">
-              <div>
-                <div className="label" style={{ color: "var(--print-burgundy)" }}>Total amount received</div>
-                <div className="serif text-[15pt] font-bold leading-tight" style={{ color: "var(--print-burgundy)" }}>{money(p.amountPaise)}</div>
-              </div>
-              {hasBalanceDue && (
-                <div className="total-box text-right">
-                  <div className="label" style={{ color: "#f1e6d2" }}>Balance due</div>
-                  <div className="serif text-[14pt] leading-tight">{money(p.invoiceBalanceDuePaise!)}</div>
-                </div>
-              )}
-            </div>
-          </div>
-
-          <div className="mt-1.5 px-2 py-1 border border-[var(--print-line)] text-[7.5pt]">
-            <span className="label">Amount in words</span>{" "}
-            <span className="italic ml-1">{amountInWords(p.amountPaise)}</span>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3 mt-1.5 text-[7.5pt]">
+          <div className="p-pay-amount-card">
             <div>
-              <span className="label">Payment type</span>
-              <div className="font-semibold">{PAYMENT_TYPE[p.kind]}</div>
+              <div className="p-pay-amount-label">Total Amount Received</div>
+              <div className="p-pay-amount-main">
+                <span className="currency">₹</span>
+                <span className="figure">{formatMoney(p.amountPaise).replace(/^₹\s*/, "")}</span>
+              </div>
             </div>
-            {summary && (isAdvanceReceipt || summary.thisRemainingPaise > 0) && (
-              <div>
-                <span className="label">Advance summary</span>
-                <div>Previous advance remaining: {money(summary.previousRemainingPaise)}</div>
-                <div>This receipt remaining: {money(summary.thisRemainingPaise)}</div>
-                <div className="font-semibold">Total available: {money(summary.totalAvailablePaise)}</div>
+            {hasBalanceDue && (
+              <div className="p-pay-due-box">
+                <div className="p-pay-due-label">Balance Due</div>
+                <div className="p-pay-due-val">{money(p.invoiceBalanceDuePaise!)}</div>
               </div>
             )}
           </div>
+
+          <div className="p-amount-words">
+            <div className="p-words-title">Amount in Words</div>
+            <div className="p-words-text">{amountInWords(p.amountPaise)}</div>
+          </div>
+
+          <div className="p-info-grid">
+            <div className="p-info-box">
+              <div className="p-info-title">Payment Type</div>
+              <div className="p-info-text">{PAYMENT_TYPE[p.kind]}</div>
+            </div>
+
+            {summary && (isAdvanceReceipt || summary.thisRemainingPaise > 0) ? (
+              <div className="p-info-box">
+                <div className="p-info-title">Advance Summary</div>
+                <div className="p-info-text">
+                  Previous advance remaining: {money(summary.previousRemainingPaise)}
+                  <br />
+                  This receipt remaining: {money(summary.thisRemainingPaise)}
+                  <br />
+                  <strong>Total available: {money(summary.totalAvailablePaise)}</strong>
+                </div>
+              </div>
+            ) : hasBalanceDue ? (
+              <div className="p-info-box">
+                <div className="p-info-title">Outstanding Summary</div>
+                <div className="p-info-text">
+                  Amount Received: {money(p.amountPaise)}
+                  <br />
+                  <strong>Balance Due: {money(p.invoiceBalanceDuePaise!)}</strong>
+                </div>
+              </div>
+            ) : null}
+          </div>
+
           {p.remarks && (
-            <div className="mt-1.5 px-2 py-1 border border-[var(--print-line)] text-[7.5pt]" style={{ background: "#f7f1e3" }}>
-              <span className="label">Remarks</span> {p.remarks}
+            <div className="p-remarks">
+              <div className="p-remarks-title">Remarks</div>
+              <div className="p-remarks-text">{p.remarks}</div>
             </div>
           )}
         </div>
-        <div className="receipt-foot flex justify-between items-end text-[6.5pt]" style={{ color: "#7a6a5f" }}>
-          <span>{header.texts.receiptFooter}</span>
-          <span className="label sign-line" style={{ color: "var(--print-ink)" }}>Authorised signatory</span>
-        </div>
+
+        <footer className="receipt-foot">
+          <div className="p-footer-disclaimer">{header.texts.receiptFooter}</div>
+          <div className="p-signature">
+            <div className="p-signature-line">Authorised Signatory</div>
+          </div>
+        </footer>
       </div>
     </div>
   );
 }
 
 /**
- * Spec 014 R19: old gold purchase receipt on A5 landscape paper, matching the reference PDF design.
+ * Spec 014 R19: old gold purchase receipt on A5 landscape paper, matching old-gold-purchase-receipt.html.
  * Feedback point 12 allows up to 50 rows across as many A5 sheets as needed.
  */
 type OldGoldRows = OldGoldResponse["rows"];
 
-function OldGoldBlock({ r, header, copyLabel, rows, partNo, partCount, isLast }: { r: OldGoldResponse; header: Header; copyLabel: string; rows: OldGoldRows; partNo: number; partCount: number; isLast: boolean }) {
-  const refParts = [r.invoiceNo, r.payment?.receiptNo].filter(Boolean);
-  const refText = refParts.join(" · ") || "-";
+function OldGoldBlock({
+  r,
+  header,
+  copyLabel,
+  rows,
+  partNo,
+  partCount,
+  isLast,
+}: {
+  r: OldGoldResponse;
+  header: Header;
+  copyLabel: string;
+  rows: OldGoldRows;
+  partNo: number;
+  partCount: number;
+  isLast: boolean;
+}) {
+  const refParts = [r.invoiceNo, r.orderNo, r.payment?.receiptNo, ...r.payouts.filter((p) => !p.voided).map((p) => p.reference)].filter(Boolean);
+  const refText = [...new Set(refParts)].join(" · ") || "-";
   const hasBalanceDue = r.invoiceBalanceDuePaise !== null && r.invoiceBalanceDuePaise !== undefined;
+  const activePayout = r.payouts.find((p) => !p.voided);
+  const methodText =
+    r.settlementMethod === "Direct Payment" && activePayout
+      ? `${MODE_LABEL[activePayout.mode as PaymentMode] ?? activePayout.mode}`
+      : r.settlementMethod;
+
   return (
-    <div className="receipt-a5">
+    <div className="receipt-a5 receipt-a5--oldgold">
       {r.voided && <div className="void-stamp small">VOID</div>}
-      <div className="watermark" />
       <div className="receipt-col">
         <div className="receipt-main" data-receipt-main data-receipt-last={isLast ? "1" : "0"}>
-          <div className="flex justify-between items-start">
-            <Brand header={header} />
-            <div className="text-right">
-              <div className="label">{copyLabel}{partCount > 1 ? ` · Sheet ${partNo} of ${partCount}` : ""}</div>
-              <div className="serif text-[18pt] leading-none mt-0.5">Old Gold Purchase</div>
-              <div className="text-[6.5pt] tracking-[0.2em] mt-1" style={{ color: "var(--print-gold)" }}>PURCHASE &amp; SETTLEMENT RECORD</div>
+          <header className="p-header">
+            <div>
+              <Brand header={header} />
+              <ShopDetails header={header} />
             </div>
-          </div>
-          <div className="rule mt-2" />
-
-          <div className="grid grid-cols-3 gap-3 mt-1.5 pb-1 border-b border-[var(--print-line)]">
-            <Field label="Purchase receipt no.">{r.receiptNo}</Field>
-            <Field label="Receipt date">{niceDate(r.receiptDate)}</Field>
-            <Field label="Settlement treatment">{r.treatmentLabel}</Field>
-          </div>
-
-          <div className="mt-1.5 p-2 border border-[var(--print-line)]" style={{ background: "#f7f1e3" }}>
-            <div className="flex justify-between items-center">
-              <div className="label" style={{ color: "var(--print-gold)" }}>Received from (customer details)</div>
-              <div className="label">Old gold seller</div>
-            </div>
-            <div className="grid grid-cols-3 gap-2 mt-1">
-              <div>
-                <div className="serif text-[11pt] font-semibold leading-tight">{r.payer.name}</div>
-                <div className="text-[7pt] text-stone-600">INDIA</div>
+            <div className="p-receipt-title">
+              <div className="p-copy-label">
+                {copyLabel}
+                {partCount > 1 ? ` · Sheet ${partNo} of ${partCount}` : ""}
               </div>
-              {r.payer.mobile && <Field label="Contact / mobile">{r.payer.mobile}</Field>}
-              {r.payer.pan && <Field label="PAN number">{r.payer.pan}</Field>}
+              <h1>Old Gold Purchase</h1>
+              <div className="p-decorative-rule" />
+              <p>Purchase &amp; Settlement Record</p>
+            </div>
+          </header>
+
+          <div className="p-meta">
+            <div className="p-meta-box">
+              <div className="label">Purchase Receipt No.</div>
+              <div className="value">{r.receiptNo}</div>
+            </div>
+            <div className="p-meta-box">
+              <div className="label">Receipt Date</div>
+              <div className="value">{niceDate(r.receiptDate)}</div>
+            </div>
+            <div className="p-meta-box">
+              <div className="label">Settlement Treatment</div>
+              <div className="value">{r.treatmentLabel}</div>
             </div>
           </div>
 
-          <div className="serif text-[11pt] font-semibold mt-1.5">Old Gold Details</div>
-          <table className="ptable mt-0.5">
+          <div className="p-customer">
+            <div className="p-customer-head">
+              <div className="p-card-label">Received From (Customer Details)</div>
+              <div className="p-customer-badge">Old Gold Seller</div>
+            </div>
+            <div className="p-customer-layout">
+              <div className="p-customer-primary">
+                <div className="p-customer-name">{r.payer.name}</div>
+                <div className="p-customer-address">{r.payer.address || "INDIA"}</div>
+              </div>
+              <div className="p-customer-grid">
+                {r.payer.mobile && (
+                  <div className="p-c-field">
+                    <span className="p-c-label">Contact / Mobile</span>
+                    <span className="p-c-val">{r.payer.mobile}</span>
+                  </div>
+                )}
+                {r.payer.pan && (
+                  <div className="p-c-field">
+                    <span className="p-c-label">PAN Number</span>
+                    <span className="p-c-val">{r.payer.pan}</span>
+                  </div>
+                )}
+                {r.customerNo && (
+                  <div className="p-c-field">
+                    <span className="p-c-label">Customer Ref.</span>
+                    <span className="p-c-val">{r.customerNo}</span>
+                  </div>
+                )}
+                {r.payer.aadhaar && (
+                  <div className="p-c-field">
+                    <span className="p-c-label">Aadhaar / ID Ref</span>
+                    <span className="p-c-val">{r.payer.aadhaar}</span>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <div className="p-section-head">
+            <h2>Old Gold Details</h2>
+          </div>
+
+          <table className="p-receipt-table">
+            <colgroup>
+              <col style={{ width: "4%" }} />
+              <col style={{ width: "26%" }} />
+              <col style={{ width: "10%" }} />
+              <col style={{ width: "9%" }} />
+              <col style={{ width: "10%" }} />
+              <col style={{ width: "9%" }} />
+              <col style={{ width: "12%" }} />
+              <col style={{ width: "20%" }} />
+            </colgroup>
             <thead>
               <tr>
-                <th>S.no.</th><th>Description</th><th className="r">Gross wt. (gm)</th><th className="r">Less (gm)</th><th className="r">Net wt. (gm)</th>
-                <th className="r">Purity (%)</th><th className="r">Rate (₹/gm)</th><th className="r">Amount (₹)</th>
+                <th>S.No.</th>
+                <th>Description</th>
+                <th>
+                  Gross Wt.
+                  <br />
+                  (gm)
+                </th>
+                <th>
+                  Less
+                  <br />
+                  (gm)
+                </th>
+                <th>
+                  Net Wt.
+                  <br />
+                  (gm)
+                </th>
+                <th>
+                  Purity
+                  <br />
+                  (%)
+                </th>
+                <th>
+                  Rate
+                  <br />
+                  (₹/gm)
+                </th>
+                <th>
+                  Amount
+                  <br />
+                  (₹)
+                </th>
               </tr>
             </thead>
             <tbody>
               {rows.map((x) => (
                 <tr key={x.lineNo}>
                   <td>{x.lineNo}</td>
-                  <td style={{ whiteSpace: "pre-line" }}>{x.description}</td>
-                  <td className="r">{formatWeightPrint(x.grossMg)}</td>
-                  <td className="r">{formatWeightPrint(x.lessMg)}</td>
-                  <td className="r">{formatWeightPrint(x.netMg)}</td>
-                  <td className="r">{(x.purityBps / 100).toFixed(2)}</td>
-                  <td className="r">{ratePerGram(x.rateKgPaise)}</td>
-                  <td className="r">{money(x.amountPaise)}</td>
+                  <td className="desc">{x.description}</td>
+                  <td>{formatWeightPrint(x.grossMg)}</td>
+                  <td>{formatWeightPrint(x.lessMg)}</td>
+                  <td>{formatWeightPrint(x.netMg)}</td>
+                  <td>{(x.purityBps / 100).toFixed(2)}</td>
+                  <td>{ratePerGram(x.rateKgPaise)}</td>
+                  <td className="right">{money(x.amountPaise)}</td>
                 </tr>
               ))}
             </tbody>
@@ -203,52 +392,92 @@ function OldGoldBlock({ r, header, copyLabel, rows, partNo, partCount, isLast }:
 
           {isLast ? (
             <>
-              <div className="grid grid-cols-3 gap-3 mt-1.5 text-[7.5pt]">
-                <div><span className="label">Settlement method</span><br /><strong>{r.settlementMethod}</strong></div>
-                <div><span className="label">{r.invoiceNo ? "Invoice / advance ref." : "Order / advance reference"}</span><br /><strong>{refText}</strong></div>
-                <div><span className="label">Payment status</span><br /><strong>{r.status}</strong></div>
-              </div>
-
-              <div className="mt-1.5 p-1.5 border border-[var(--print-gold)] rounded">
-                <div className="label mb-1">Amount summary</div>
-                <div className={`grid gap-2 ${hasBalanceDue ? "grid-cols-4" : "grid-cols-3"}`}>
-                  <div className="border border-[var(--print-line)] px-2 py-1 rounded-sm" style={{ background: "#f7f1e3" }}>
-                    <div className="label">Original amount</div>
-                    <div className="text-[9pt] font-semibold">{money(r.originalPaise)}</div>
+              <div className="p-og-settlement-card">
+                <div className="p-og-settlement-grid">
+                  <div>
+                    <div className="p-og-settle-label">Settlement Method</div>
+                    <div className="p-og-settle-value">{methodText}</div>
                   </div>
-                  <div className="border border-[var(--print-line)] px-2 py-1 rounded-sm" style={{ background: "#f7f1e3" }}>
-                    <div className="label">Round off</div>
-                    <div className="text-[9pt] font-semibold">{formatRoundOffPrint(r.roundOffPaise)}</div>
+                  <div>
+                    <div className="p-og-settle-label">{r.invoiceNo ? "Invoice / Advance Ref." : "Order / Advance Reference"}</div>
+                    <div className="p-og-settle-value">{refText}</div>
                   </div>
-                  <div className="total-box flex flex-col justify-center">
-                    <div className="label" style={{ color: "#f1e6d2" }}>Final amount</div>
-                    <div className="serif text-[13pt] leading-tight">{money(r.finalPaise)}</div>
+                  <div>
+                    <div className="p-og-settle-label">Payment Status</div>
+                    <div className="p-og-settle-value">{r.status}</div>
                   </div>
-                  {hasBalanceDue && (
-                    <div className="border border-[var(--print-burgundy)] px-2 py-1 rounded-sm flex flex-col justify-center" style={{ background: "#f7f1e3" }}>
-                      <div className="label" style={{ color: "var(--print-burgundy)" }}>Balance due</div>
-                      <div className="serif text-[12pt] font-bold leading-tight" style={{ color: "var(--print-burgundy)" }}>{money(r.invoiceBalanceDuePaise!)}</div>
-                    </div>
-                  )}
                 </div>
               </div>
-              <div className="mt-1 px-2 py-1 border border-[var(--print-line)] text-[7.5pt]">
-                <span className="label">Amount in words</span>{" "}
-                <span className="italic ml-1">{amountInWords(r.finalPaise)}</span>
+
+              <div className="p-og-amount-card">
+                <div className="p-og-amount-title">Amount Summary</div>
+                <div className="p-og-breakdown">
+                  <div className="p-og-breakdown-item">
+                    <span>Original Amount</span>
+                    <span>{money(r.originalPaise)}</span>
+                  </div>
+                  <div className="p-og-breakdown-item">
+                    <span>Round Off</span>
+                    <span>{formatRoundOffPrint(r.roundOffPaise)}</span>
+                  </div>
+                  <div className="p-og-breakdown-final">
+                    <div className="p-og-final-label">Final Amount</div>
+                    <div className="p-og-final-main">
+                      <span className="currency">₹</span>
+                      <span className="figure">{formatMoney(r.finalPaise).replace(/^₹\s*/, "")}</span>
+                    </div>
+                  </div>
+                </div>
               </div>
-              <div className="mt-1 px-2 py-1 border border-[var(--print-line)] text-[7pt]" style={{ background: "#f7f1e3" }}>
-                <span className="label">Settlement note</span> {r.settlementNote}
+
+              <div className="p-amount-words">
+                <div className="p-words-title">Amount in Words</div>
+                <div className="p-words-text">{amountInWords(r.finalPaise)}</div>
+              </div>
+
+              {hasBalanceDue && (
+                <div className="p-invoice-balance-card">
+                  <div className="p-invoice-balance-title">Invoice balance after Old Gold adjustment</div>
+                  <div className="p-invoice-balance-grid">
+                    <div className="p-invoice-balance-item">
+                      <span>Invoice No.</span>
+                      <strong>{r.invoiceNo ?? "-"}</strong>
+                    </div>
+                    <div className="p-invoice-balance-item">
+                      <span>Old Gold Adjustment</span>
+                      <strong>− {money(r.parts.invoiceAdjustPaise || r.finalPaise)}</strong>
+                    </div>
+                    <div className="p-invoice-balance-item final">
+                      <span>Balance Due</span>
+                      <strong>{money(r.invoiceBalanceDuePaise!)}</strong>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              <div className="p-remarks">
+                <div className="p-remarks-title">Settlement Note</div>
+                <div className="p-remarks-text">{r.settlementNote}</div>
               </div>
             </>
           ) : (
-            <div className="mt-2 text-[8pt] italic" style={{ color: "#7a6a5f" }}>Continued on the next sheet.</div>
+            <div className="mt-2 text-[8.5px] italic" style={{ color: "#7c7467" }}>
+              Continued on the next sheet.
+            </div>
           )}
         </div>
-        <div className="receipt-foot flex justify-between items-end text-[6.5pt]" style={{ color: "#7a6a5f" }}>
-          <span>This is a computer-generated old gold purchase record.</span>
-          <span className="tracking-[0.14em] uppercase">{header.texts.oldGoldSlogan}</span>
-          <span className="label sign-line" style={{ color: "var(--print-ink)" }}>Authorised signatory</span>
-        </div>
+
+        <footer className="receipt-foot">
+          <div className="p-footer-disclaimer">
+            This is a computer-generated old gold purchase record.
+            <br />
+            Valuation and settlement details are recorded for reference.
+          </div>
+          <div className="p-footer-center">{header.texts.oldGoldSlogan}</div>
+          <div className="p-signature">
+            <div className="p-signature-line">Authorised Signatory</div>
+          </div>
+        </footer>
       </div>
     </div>
   );
@@ -272,7 +501,9 @@ export function OldGoldSheets({ r, header, labels }: { r: OldGoldResponse; heade
   }, [caps, r, header]);
 
   const blocks = labels.flatMap((label) =>
-    pages.map((rows, i) => <OldGoldBlock key={`${label}-${i}`} r={r} header={header} copyLabel={label} rows={rows} partNo={i + 1} partCount={pages.length} isLast={i === pages.length - 1} />),
+    pages.map((rows, i) => (
+      <OldGoldBlock key={`${label}-${i}`} r={r} header={header} copyLabel={label} rows={rows} partNo={i + 1} partCount={pages.length} isLast={i === pages.length - 1} />
+    )),
   );
   return (
     <div ref={root} style={{ display: "contents" }}>

@@ -39,15 +39,17 @@ export async function settlementOf(db: D1Database, invoiceId: string): Promise<S
         `SELECT a.id AS allocation_id, a.payment_id, a.amount_paise, p.kind, p.mode, p.reference, p.receipt_no, p.receipt_date, p.source_ogp_id, p.customer_id AS pay_customer_id, p.payer_name,
                 p.amount_paise - COALESCE((SELECT SUM(x.amount_paise) FROM payment_allocations x WHERE x.payment_id = p.id AND x.reversed_at IS NULL), 0)
                   - COALESCE((SELECT SUM(r.amount_paise) FROM payment_refunds r WHERE r.payment_id = p.id AND r.reversed_at IS NULL), 0) AS remaining,
-                o.receipt_no AS ogp_no
+                o.receipt_no AS ogp_no,
+                ord.order_no AS order_no
          FROM payment_allocations a
          JOIN payments p ON p.id = a.payment_id
          LEFT JOIN old_gold_purchases o ON o.id = p.source_ogp_id
+         LEFT JOIN orders ord ON ord.id = p.order_id
          WHERE a.invoice_id = ?1 AND a.reversed_at IS NULL
          ORDER BY p.receipt_date, a.created_at, a.id`,
       )
       .bind(invoiceId)
-      .all<{ allocation_id: string; payment_id: string; amount_paise: number; kind: PaymentKind; mode: PaymentMode; reference: string | null; receipt_no: string | null; receipt_date: string; source_ogp_id: string | null; pay_customer_id: string | null; payer_name: string; remaining: number; ogp_no: string | null }>()
+      .all<{ allocation_id: string; payment_id: string; amount_paise: number; kind: PaymentKind; mode: PaymentMode; reference: string | null; receipt_no: string | null; receipt_date: string; source_ogp_id: string | null; pay_customer_id: string | null; payer_name: string; remaining: number; ogp_no: string | null; order_no: string | null }>()
   ).results;
 
   const lines: SettlementLine[] = rows.map((r) => ({
@@ -62,6 +64,7 @@ export async function settlementOf(db: D1Database, invoiceId: string): Promise<S
     amountPaise: r.amount_paise,
     paymentRemainingPaise: r.remaining,
     receiptNo: r.receipt_no,
+    orderNo: r.order_no,
     fromCustomer: r.pay_customer_id !== null && r.pay_customer_id !== inv.customer_id ? r.payer_name : null,
   }));
 

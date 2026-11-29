@@ -27,6 +27,7 @@ export type SettlementLine = {
   amountPaise: number;
   paymentRemainingPaise: number;
   receiptNo: string | null;
+  orderNo?: string | null;
   /** Feedback point 9: the name of the customer whose money this is, when it is not this invoice's customer. */
   fromCustomer: string | null;
 };

@@ -1,92 +1,1480 @@
-/* Spec 014: print layout. The screen shows the sheets on grey; print shows only the sheets. */
+/* Spec 014: print layout matching reference HTML/CSS documents. */
 :root {
-  --print-ink: #2a1d1f;
-  --print-burgundy: #5b2a33;
-  --print-gold: #b08a3e;
-  --print-cream: #fdfbf5;
-  --print-line: #d9cdb8;
+  --print-ink: #25231f;
+  --print-heading: #1e1a14;
+  --print-burgundy: #42232c;
+  --print-burgundy-mid: #713c49;
+  --print-gold: #b28a43;
+  --print-gold-text: #a36f24;
+  --print-muted: #7c7467;
+  --print-cream: #fffdf8;
+  --print-line: #d8d1c6;
+  --print-line-light: #ded8cd;
 }
 
-/* Everything inside the print view. The app's own header is not rendered on print routes. */
-.print-stage { font-family: "Montserrat", "Helvetica", Arial, sans-serif; color: var(--print-ink); }
-.print-stage .serif { font-family: "Cormorant Garamond", "Georgia", serif; }
+.print-stage {
+  font-family: "Montserrat", Arial, sans-serif;
+  color: var(--print-ink);
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+.print-stage .serif {
+  font-family: "Cormorant Garamond", Georgia, serif;
+}
 
-/* One A4 portrait page of an invoice, or the settlement page. */
-.page {
+/* =========================================================
+   A4 PORTRAIT SHEET (TAX INVOICE & SETTLEMENT BACK PAGE)
+   ========================================================= */
+.print-stage .page {
   width: 210mm;
   height: 297mm;
-  padding: 11mm 12mm 10mm;
+  min-height: 297mm;
+  max-height: 297mm;
+  padding: 12mm 14mm 10mm;
   box-sizing: border-box;
   position: relative;
-  background: var(--print-cream);
+  background: #fff;
   overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  font-size: 11px;
 }
 
-/* The tax invoice front: the content takes the room it needs, and the footer follows it instead of floating on top of it (feedback point 8). */
-.front-col { height: 100%; display: flex; flex-direction: column; }
-.front-main { flex: 1 1 auto; min-height: 0; overflow: hidden; }
-.front-foot { flex: none; padding-top: 3mm; }
+.print-stage .front-col {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.print-stage .front-main {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+.print-stage .front-foot {
+  flex: none;
+}
 
-/* An A5 landscape receipt page: content first, the footer follows it. */
-.receipt-col { height: 100%; display: flex; flex-direction: column; }
-.receipt-main { flex: 1 1 auto; min-height: 0; overflow: hidden; }
-.receipt-foot { flex: none; padding-top: 2mm; }
+/* Header */
+.print-stage .page .p-header {
+  display: grid;
+  grid-template-columns: 1fr 195px;
+  gap: 24px;
+  padding-bottom: 12px;
+  border-bottom: 2px solid #b28a43;
+}
+.print-stage .p-brand {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.print-stage .p-logo-img {
+  height: 46px;
+  max-width: 110px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+.print-stage .p-logo {
+  width: 44px;
+  height: 44px;
+  border: 1.5px solid #b18a46;
+  transform: rotate(45deg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.print-stage .p-logo span {
+  transform: rotate(-45deg);
+  font-family: "Cormorant Garamond", Georgia, serif;
+  color: #a5792f;
+  font-size: 38px;
+  font-weight: 700;
+  letter-spacing: -3px;
+  line-height: 1;
+}
+.print-stage .page .p-shop-name {
+  font-family: "Cormorant Garamond", Georgia, serif;
+  font-size: 32px;
+  line-height: 1;
+  letter-spacing: 1.5px;
+  font-weight: 700;
+  color: #1e1a14;
+}
+.print-stage .page .p-tagline {
+  margin-top: 4px;
+  font-size: 9px;
+  color: #827a6e;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+.print-stage .page .p-shop-details {
+  margin-top: 7px;
+  font-size: 9.5px;
+  line-height: 1.5;
+  color: #555048;
+}
+.print-stage .page .p-invoice-title {
+  align-self: center;
+  border-left: 1px solid #cfc6b7;
+  padding-left: 16px;
+  text-align: right;
+}
+.print-stage .p-copy-label {
+  font-size: 8px;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+  color: #a36f24;
+  font-weight: 700;
+  margin-bottom: 2px;
+}
+.print-stage .page .p-invoice-title h1 {
+  margin: 0;
+  font-family: "Cormorant Garamond", Georgia, serif;
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 1;
+  color: #1e1a14;
+}
+.print-stage .page .p-invoice-title p {
+  margin: 4px 0 0;
+  color: #a36f24;
+  font-size: 8.5px;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+.print-stage .p-decorative-rule {
+  width: 50px;
+  height: 2.5px;
+  margin-top: 5px;
+  background: linear-gradient(90deg, #b18a46, #e2c47e, #b18a46);
+}
+.print-stage .p-page-number {
+  font-size: 8.5px;
+  color: #7c7467;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  margin-top: 5px;
+  font-weight: 600;
+}
 
-/* Actual A5 landscape page (210mm x 148mm). */
-.receipt-a5 {
+/* Meta */
+.print-stage .page .p-meta {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin-top: 10px;
+  border-top: 1px solid #ded8cd;
+  border-bottom: 1px solid #ded8cd;
+}
+.print-stage .page .p-meta-box {
+  padding: 7px 12px;
+  border-right: 1px solid #ded8cd;
+}
+.print-stage .page .p-meta-box:last-child {
+  border-right: 0;
+}
+.print-stage .label {
+  font-size: 8px;
+  color: #7c7467;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  margin-bottom: 2px;
+  font-weight: 600;
+}
+.print-stage .value {
+  font-size: 11px;
+  font-weight: 600;
+  color: #1e1a14;
+}
+
+/* Customer box */
+.print-stage .page .p-customer {
+  margin-top: 10px;
+  background: linear-gradient(135deg, #fbf0dc, #f1f6f2);
+  border: 1px solid #e5dcce;
+  border-radius: 2px;
+  padding: 10px 14px;
+}
+.print-stage .page .p-customer-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  border-bottom: 1px solid #ded6c8;
+  padding-bottom: 5px;
+  margin-bottom: 7px;
+}
+.print-stage .page .p-card-label {
+  color: #a36f24;
+  font-size: 8.5px;
+  letter-spacing: 1.1px;
+  text-transform: uppercase;
+  font-weight: 700;
+}
+.print-stage .page .p-customer-badge {
+  font-size: 8px;
+  color: #7c7467;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  font-weight: 600;
+}
+.print-stage .page .p-customer-layout {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  gap: 16px;
+}
+.print-stage .page .p-customer-primary {
+  border-right: 1px solid #ded6c8;
+  padding-right: 14px;
+}
+.print-stage .page .p-customer-name {
+  font-family: "Cormorant Garamond", Georgia, serif;
+  font-size: 19px;
+  font-weight: 700;
+  margin-bottom: 3px;
+  color: #1e1a14;
+  line-height: 1.1;
+}
+.print-stage .page .p-customer-address {
+  color: #504b44;
+  font-size: 9.5px;
+  line-height: 1.5;
+  white-space: pre-line;
+}
+.print-stage .page .p-customer-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px 10px;
+  align-content: start;
+}
+.print-stage .p-c-field {
+  display: flex;
+  flex-direction: column;
+}
+.print-stage .page .p-c-label {
+  font-size: 7.5px;
+  color: #857d70;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  font-weight: 600;
+  margin-bottom: 1px;
+}
+.print-stage .page .p-c-val {
+  font-size: 9.5px;
+  font-weight: 600;
+  color: #28241e;
+}
+
+/* Section head */
+.print-stage .page .p-section-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  margin: 10px 0 5px;
+}
+.print-stage .page .p-section-head h2 {
+  margin: 0;
+  font-family: "Cormorant Garamond", Georgia, serif;
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1;
+}
+.print-stage .page .p-section-head span {
+  color: #7c7467;
+  font-size: 8.5px;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+
+/* Items table */
+.print-stage table.p-items {
+  width: 100%;
+  border-collapse: collapse;
+}
+.print-stage table.p-items th {
+  background: linear-gradient(90deg, #42232c, #713c49, #42232c);
+  color: #fff;
+  padding: 7px 5px;
+  font-size: 8.5px;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  font-weight: 600;
+  text-align: left;
+}
+.print-stage table.p-items td {
+  padding: 7px 5px;
+  border-bottom: 1px solid #e2ddd4;
+  vertical-align: middle;
+  font-size: 10px;
+}
+.print-stage table.p-items .center {
+  text-align: center;
+}
+.print-stage table.p-items .right {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.print-stage .p-item-name {
+  font-weight: 600;
+  color: #1e1a14;
+  white-space: pre-line;
+}
+.print-stage .p-item-note {
+  margin-top: 2px;
+  color: #787167;
+  font-size: 8.5px;
+}
+
+/* Invoice Summary */
+.print-stage .p-invoice-summary {
+  display: grid;
+  grid-template-columns: 1.05fr 0.95fr;
+  gap: 18px;
+  margin-top: 11px;
+}
+.print-stage .p-left-summary-col {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.print-stage .p-note-panel {
+  border-top: 1px solid #d8d1c6;
+  border-bottom: 1px solid #d8d1c6;
+  padding: 8px 0;
+}
+.print-stage .p-note-title {
+  color: #a36f24;
+  font-size: 8.5px;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+.print-stage .p-note-text {
+  font-size: 9.5px;
+  line-height: 1.55;
+  color: #504b44;
+}
+.print-stage .p-totals-words {
+  margin-top: 10px;
+  padding: 9px 11px;
+  background: #f7f4ec;
+  border: 1px solid #dfd7c8;
+  border-left: 3.5px solid #b28a43;
+}
+.print-stage .p-totals-words .p-words-title {
+  font-size: 7.5px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: #857a6c;
+  font-weight: 600;
+  margin-bottom: 3px;
+}
+.print-stage .p-totals-words .p-words-text {
+  font-family: "Cormorant Garamond", Georgia, serif;
+  font-size: 13.5px;
+  font-style: italic;
+  color: #29241d;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.print-stage .p-totals {
+  border-left: 1px solid #d8d1c6;
+  padding-left: 14px;
+}
+.print-stage .p-total-heading {
+  color: #7c7467;
+  font-size: 8.5px;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  margin-bottom: 5px;
+  font-weight: 600;
+}
+.print-stage .p-total-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 2.8px 0;
+  font-size: 10px;
+  color: #504b44;
+  font-variant-numeric: tabular-nums;
+}
+.print-stage .p-total-row strong {
+  color: #1e1a14;
+}
+.print-stage .p-divider {
+  border-top: 1px solid #d7d0c6;
+  margin: 3px 0;
+}
+.print-stage .p-grand-total-card {
+  margin-top: 7px;
+  background: linear-gradient(135deg, #2d151c 0%, #1c0f13 60%, #15090d 100%);
+  border: 1px solid #b8934d;
+  box-shadow: 0 3px 8px rgba(35, 17, 23, 0.15);
+  border-radius: 2px;
+  padding: 9px 12px 8px;
+  color: #fcf9f2;
+  position: relative;
+}
+.print-stage .p-grand-total-card::before {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  right: 2px;
+  bottom: 2px;
+  border: 1px solid rgba(212, 175, 106, 0.28);
+  pointer-events: none;
+}
+.print-stage .p-gt-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 3px;
+}
+.print-stage .p-gt-label {
+  font-size: 7.8px;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: #d4af6a;
+  font-weight: 600;
+}
+.print-stage .p-gt-pill {
+  font-size: 7px;
+  color: #f4ebd9;
+  background: rgba(212, 175, 106, 0.16);
+  padding: 2px 6px;
+  border-radius: 10px;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+}
+.print-stage .p-gt-main {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+}
+.print-stage .p-gt-currency {
+  font-family: "Montserrat", Arial, sans-serif;
+  font-size: 18px;
+  color: #e8c988;
+  font-weight: 600;
+}
+.print-stage .p-gt-figure {
+  font-family: "Montserrat", Arial, sans-serif;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.5px;
+  color: #ffffff;
+  font-variant-numeric: tabular-nums;
+}
+
+.print-stage .p-callout {
+  margin-top: 10px;
+  padding: 8px 11px;
+  background: linear-gradient(135deg, #fbf0dc, #f1f6f2);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.print-stage .p-callout strong {
+  font-size: 9px;
+  color: #25231f;
+}
+.print-stage .p-callout span {
+  font-size: 9px;
+  color: #666056;
+}
+
+.print-stage .page .p-info {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+  margin-top: 10px;
+}
+.print-stage .page .p-info-box {
+  border-top: 1px solid #d8d1c6;
+  padding-top: 7px;
+}
+.print-stage .page .p-info-title {
+  color: #a36f24;
+  font-size: 8.5px;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  margin-bottom: 3px;
+  font-weight: 600;
+}
+.print-stage .page .p-info-text {
+  color: #504b44;
+  font-size: 9px;
+  line-height: 1.45;
+}
+.print-stage .page .p-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  margin-top: 9px;
+  padding-top: 8px;
+  border-top: 1px solid #d8d1c6;
+}
+.print-stage .page .p-footer-disclaimer {
+  color: #7c7467;
+  font-size: 8.5px;
+}
+.print-stage .page .p-signature {
+  text-align: right;
+  margin-top: 32px;
+}
+.print-stage .page .p-signature-line {
+  display: inline-block;
+  width: 130px;
+  padding-top: 4px;
+  border-top: 1px solid #5c574f;
+  font-size: 8.5px;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+
+/* =========================================================
+   BACK OF BILL (SETTLEMENT & PAYMENT RECORD)
+   ========================================================= */
+.print-stage .p-back-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #d7d0c4;
+}
+.print-stage .p-back-title h1 {
+  margin: 0;
+  font-family: "Cormorant Garamond", Georgia, serif;
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1;
+  color: #1e1a14;
+}
+.print-stage .p-back-title .p-back-meta {
+  text-align: right;
+  font-size: 9.5px;
+  line-height: 1.55;
+  color: #555048;
+}
+.print-stage .p-back-sub {
+  margin-top: 4px;
+  color: #a36f24;
+  font-size: 8.5px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+.print-stage .p-back-section {
+  margin-top: 11px;
+  border: 1px solid #d9d2c7;
+}
+.print-stage .p-back-section-head {
+  padding: 6px 9px;
+  background: linear-gradient(90deg, #42232c, #713c49, #42232c);
+  color: #fff;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.print-stage .p-back-section-head h2 {
+  margin: 0;
+  font-family: "Cormorant Garamond", Georgia, serif;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1;
+}
+.print-stage .p-back-section-head span {
+  font-size: 8px;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  opacity: 0.85;
+}
+.print-stage .p-back-content {
+  padding: 7px 9px;
+}
+.print-stage table.p-data-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.print-stage table.p-data-table th {
+  color: #7c7467;
+  font-size: 8.5px;
+  font-weight: 600;
+  text-align: left;
+  padding: 5px 4px;
+  border-bottom: 1px solid #d8d1c6;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+.print-stage table.p-data-table td {
+  padding: 6px 4px;
+  border-bottom: 1px solid #eeeae4;
+  font-size: 10px;
+  color: #25231f;
+}
+.print-stage table.p-data-table tr:last-child td {
+  border-bottom: 0;
+}
+.print-stage table.p-data-table .right {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.print-stage table.p-data-table .center {
+  text-align: center;
+}
+.print-stage table.p-data-table .p-settlement-table-total td {
+  border-top: 1px solid #d8d1c6;
+  border-bottom: 0;
+  font-weight: 700;
+  padding-top: 7px;
+}
+.print-stage .p-reference-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  border-top: 1px solid #d8d1c6;
+  border-bottom: 1px solid #d8d1c6;
+  margin-top: 11px;
+}
+.print-stage .p-reference-box {
+  padding: 6px 9px;
+  border-right: 1px solid #ded8ce;
+}
+.print-stage .p-reference-box:last-child {
+  border-right: 0;
+}
+.print-stage .p-reference-value {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #1e1a14;
+  word-break: break-word;
+}
+.print-stage .p-settlement-final {
+  margin-top: 11px;
+  display: grid;
+  grid-template-columns: 1.05fr 0.95fr;
+  gap: 16px;
+}
+.print-stage .p-settlement-note {
+  padding: 8px;
+  background: linear-gradient(135deg, #fbf0dc, #f1f6f2);
+  font-size: 9.5px;
+  line-height: 1.55;
+  color: #504b44;
+}
+.print-stage .p-settlement-total {
+  border: 1px solid #d9d2c7;
+  padding: 8px;
+}
+.print-stage .p-settle-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 3.5px 0;
+  font-size: 10.5px;
+  color: #504b44;
+  font-variant-numeric: tabular-nums;
+}
+.print-stage .p-settle-row strong {
+  color: #1e1a14;
+}
+.print-stage .p-settle-divider {
+  border-top: 1px solid #d7d0c6;
+  margin: 3px 0;
+}
+.print-stage .p-balance-box {
+  margin-top: 6px;
+  padding: 8px 10px;
+  background: linear-gradient(135deg, #2d151c 0%, #1c0f13 100%);
+  border: 1px solid #b8934d;
+  color: #fff;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 11px;
+  font-weight: 600;
+  border-radius: 2px;
+}
+.print-stage .p-balance-box span:last-child {
+  font-family: "Montserrat", Arial, sans-serif;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  color: #fbe4b2;
+  font-variant-numeric: tabular-nums;
+}
+.print-stage .p-back-signature {
+  margin-top: 16px;
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* =========================================================
+   A5 LANDSCAPE RECEIPTS (PAYMENT & OLD GOLD)
+   ========================================================= */
+.print-stage .receipt-a5 {
   width: 210mm;
   height: 148mm;
-  padding: 6.5mm 9mm;
+  min-height: 148mm;
+  max-height: 148mm;
+  padding: 5.5mm 8mm 5mm;
   box-sizing: border-box;
   position: relative;
-  background: var(--print-cream);
+  background: #fff;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  font-size: 10px;
+}
+.print-stage .receipt-a5--oldgold {
+  padding: 6.5mm 8mm 5.5mm;
+}
+.print-stage .receipt-col {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.print-stage .receipt-main {
+  flex: 1 1 auto;
+  min-height: 0;
   overflow: hidden;
 }
+.print-stage .receipt-foot {
+  flex: 0 0 auto;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  border-top: 1px solid #d8d1c6;
+  padding-top: 2.5mm;
+  margin-top: 2mm;
+}
+.print-stage .receipt-a5 .p-logo-img {
+  height: 36px;
+  max-width: 90px;
+}
+.print-stage .receipt-a5 .p-logo {
+  width: 34px;
+  height: 34px;
+  border: 1.2px solid #b18a46;
+}
+.print-stage .receipt-a5 .p-logo span {
+  font-size: 32px;
+  letter-spacing: -2.8px;
+}
+.print-stage .receipt-a5 .p-brand {
+  gap: 10px;
+}
+.print-stage .receipt-a5 .p-shop-name {
+  font-family: "Cormorant Garamond", Georgia, serif;
+  font-size: 23px;
+  line-height: 1;
+  letter-spacing: 1px;
+  font-weight: 700;
+  color: #1e1a14;
+}
+.print-stage .receipt-a5 .p-tagline {
+  margin-top: 3px;
+  font-size: 6.5px;
+  color: #827a6e;
+  letter-spacing: 1.4px;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+.print-stage .receipt-a5--oldgold .p-tagline {
+  font-size: 7px;
+}
+.print-stage .receipt-a5 .p-shop-details {
+  margin-top: 7px;
+  font-size: 6.7px;
+  line-height: 1.45;
+  color: #555048;
+}
+.print-stage .receipt-a5 .p-header {
+  display: grid;
+  grid-template-columns: 1fr 96px;
+  gap: 12px;
+  padding-bottom: 5px;
+  border-bottom: 1.5px solid #b28a43;
+}
+.print-stage .receipt-a5--oldgold .p-header {
+  grid-template-columns: 1fr 112px;
+}
+.print-stage .receipt-a5 .p-receipt-title {
+  align-self: center;
+  border-left: 1px solid #cfc6b7;
+  padding-left: 8px;
+  text-align: right;
+}
+.print-stage .receipt-a5 .p-copy-label {
+  font-size: 6px;
+  letter-spacing: 0.9px;
+  margin-bottom: 1px;
+}
+.print-stage .receipt-a5 .p-receipt-title h1 {
+  margin: 0;
+  font-family: "Cormorant Garamond", Georgia, serif;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 0.95;
+  color: #1e1a14;
+}
+.print-stage .receipt-a5--oldgold .p-receipt-title h1 {
+  font-size: 22px;
+  line-height: 0.92;
+}
+.print-stage .receipt-a5 .p-receipt-title p {
+  margin: 3px 0 0;
+  color: #a36f24;
+  font-size: 6px;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+.print-stage .receipt-a5 .p-decorative-rule {
+  width: 30px;
+  height: 2px;
+  margin-top: 4px;
+  margin-left: auto;
+}
+.print-stage .receipt-a5 .p-meta {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin-top: 4px;
+  border-top: 1px solid #ded8cd;
+  border-bottom: 1px solid #ded8cd;
+}
+.print-stage .receipt-a5--oldgold .p-meta {
+  grid-template-columns: 1fr 1fr 1.35fr;
+}
+.print-stage .receipt-a5 .p-meta-box {
+  padding: 4px 7px;
+  border-right: 1px solid #ded8cd;
+}
+.print-stage .receipt-a5 .p-meta-box:last-child {
+  border-right: 0;
+}
+.print-stage .receipt-a5 .label {
+  font-size: 6.2px;
+  letter-spacing: 0.7px;
+  margin-bottom: 1.5px;
+}
+.print-stage .receipt-a5 .value {
+  font-size: 8.5px;
+}
+.print-stage .receipt-a5 .p-customer {
+  margin-top: 4px;
+  background: linear-gradient(135deg, #fbf0dc, #f1f6f2);
+  border: 1px solid #e5dcce;
+  border-radius: 2px;
+  padding: 3.5px 7px;
+}
+.print-stage .receipt-a5 .p-customer-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  border-bottom: 1px solid #ded6c8;
+  padding-bottom: 3px;
+  margin-bottom: 3px;
+}
+.print-stage .receipt-a5 .p-card-label {
+  color: #a36f24;
+  font-size: 6.7px;
+  letter-spacing: 0.85px;
+  text-transform: uppercase;
+  font-weight: 700;
+}
+.print-stage .receipt-a5 .p-customer-badge {
+  font-size: 6px;
+  color: #7c7467;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  font-weight: 600;
+}
+.print-stage .receipt-a5 .p-customer-layout {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.print-stage .receipt-a5 .p-customer-primary {
+  border-right: 1px solid #ded6c8;
+  padding-right: 9px;
+}
+.print-stage .receipt-a5 .p-customer-name {
+  font-family: "Cormorant Garamond", Georgia, serif;
+  font-size: 15px;
+  font-weight: 700;
+  margin-bottom: 2px;
+  color: #1e1a14;
+  line-height: 1.08;
+}
+.print-stage .receipt-a5 .p-customer-address {
+  color: #504b44;
+  font-size: 7.2px;
+  line-height: 1.4;
+  white-space: pre-line;
+}
+.print-stage .receipt-a5 .p-customer-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 7px;
+  align-content: start;
+}
+.print-stage .receipt-a5 .p-c-label {
+  font-size: 5.8px;
+  color: #857d70;
+  text-transform: uppercase;
+  letter-spacing: 0.45px;
+  font-weight: 600;
+  margin-bottom: 1px;
+}
+.print-stage .receipt-a5 .p-c-val {
+  font-size: 7px;
+  font-weight: 600;
+  color: #28241e;
+}
+.print-stage .receipt-a5 .p-section-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  margin: 4px 0 3px;
+}
+.print-stage .receipt-a5 .p-section-head h2 {
+  margin: 0;
+  font-family: "Cormorant Garamond", Georgia, serif;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1;
+}
+.print-stage .receipt-a5 .p-section-head span {
+  color: #7c7467;
+  font-size: 6.5px;
+  letter-spacing: 0.7px;
+  text-transform: uppercase;
+  font-weight: 600;
+}
 
-.watermark {
-  position: absolute; inset: 0; pointer-events: none; opacity: 0.05;
-  background: radial-gradient(circle at 50% 50%, var(--print-gold) 0 1px, transparent 1px) 0 0 / 14mm 14mm;
+/* Receipt table */
+.print-stage table.p-receipt-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
 }
-.rule { border-top: 1px solid var(--print-gold); }
-.label { font-size: 7pt; letter-spacing: 0.08em; text-transform: uppercase; color: #7a6a5f; }
-.value { font-size: 9pt; font-weight: 600; }
-/* Named ptable, not grid: Tailwind's "grid" class sets display:grid, which breaks table layout. */
-table.ptable { width: 100%; border-collapse: collapse; font-size: 8pt; }
-table.ptable th { background: var(--print-burgundy); color: #fff; font-weight: 600; text-align: left; padding: 1.7mm 2mm; font-size: 7pt; letter-spacing: 0.04em; }
-table.ptable td { padding: 1.4mm 2mm; border-bottom: 1px solid var(--print-line); vertical-align: top; }
-table.ptable td.r, table.ptable th.r { text-align: right; }
-.total-box { background: var(--print-burgundy); color: #fff; padding: 2.2mm 3mm; border-radius: 1.5mm; }
-.sign-line { border-top: 1px solid var(--print-ink); padding-top: 1mm; min-width: 34mm; text-align: right; }
-.void-stamp {
-  position: absolute; top: 90mm; left: 30mm; transform: rotate(-22deg);
-  font-size: 46pt; font-weight: 700; color: rgba(180, 30, 30, 0.35);
-  border: 3px solid rgba(180, 30, 30, 0.35); padding: 2mm 6mm; letter-spacing: 0.1em; pointer-events: none;
+.print-stage .receipt-a5--payment table.p-receipt-table th {
+  background: linear-gradient(90deg, #42232c, #713c49, #42232c);
+  color: #fff;
+  padding: 3.5px 5px;
+  font-size: 6.7px;
+  letter-spacing: 0.45px;
+  text-transform: uppercase;
+  font-weight: 600;
+  text-align: left;
+  line-height: 1.15;
 }
-.void-stamp.small { top: 30mm; left: 60mm; font-size: 26pt; }
-.monogram { width: 16mm; height: 16mm; }
+.print-stage .receipt-a5--payment table.p-receipt-table td {
+  padding: 3px 5px;
+  border-bottom: 1px solid #e2ddd4;
+  vertical-align: middle;
+  font-size: 8px;
+  line-height: 1.2;
+}
+.print-stage .receipt-a5--payment table.p-receipt-table th.right,
+.print-stage .receipt-a5--payment table.p-receipt-table td.right {
+  text-align: right;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.print-stage .receipt-a5--payment .p-ref-sub {
+  color: #504b44;
+  font-size: 7px;
+  margin-top: 1px;
+}
+
+.print-stage .receipt-a5--oldgold table.p-receipt-table th {
+  padding: 2.5px 4px;
+  background: linear-gradient(90deg, #42232c, #713c49, #42232c);
+  color: #fff;
+  font-size: 7px;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  font-weight: 600;
+  text-align: center;
+  line-height: 1.15;
+}
+.print-stage .receipt-a5--oldgold table.p-receipt-table td {
+  padding: 2px 4px;
+  border-bottom: 1px solid #e2ddd4;
+  vertical-align: middle;
+  font-size: 8px;
+  text-align: center;
+  height: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.print-stage .receipt-a5--oldgold table.p-receipt-table td.desc {
+  text-align: left;
+  white-space: pre-line;
+}
+.print-stage .receipt-a5--oldgold table.p-receipt-table td.right {
+  text-align: right;
+  font-weight: 600;
+}
+
+/* Payment amount card & details */
+.print-stage .p-pay-amount-card {
+  margin-top: 5px;
+  padding: 5px 8px;
+  background: #faf6ed;
+  border: 1px solid #d8c7a8;
+  border-left: 3px solid #7a3948;
+  border-radius: 2px;
+  color: #38232a;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+.print-stage .p-pay-amount-label {
+  font-size: 6.4px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: #765a27;
+  font-weight: 600;
+}
+.print-stage .p-pay-amount-main {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  margin-top: 2px;
+}
+.print-stage .p-pay-amount-main .currency {
+  font-size: 13px;
+  color: #765a27;
+  font-weight: 600;
+}
+.print-stage .p-pay-amount-main .figure {
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  color: #42232c;
+  font-variant-numeric: tabular-nums;
+}
+.print-stage .p-pay-due-box {
+  background: linear-gradient(135deg, #2d151c 0%, #1c0f13 100%);
+  border: 1px solid #b8934d;
+  color: #fcf9f2;
+  padding: 4px 9px;
+  border-radius: 2px;
+  text-align: right;
+}
+.print-stage .p-pay-due-label {
+  font-size: 6px;
+  letter-spacing: 0.9px;
+  text-transform: uppercase;
+  color: #d4af6a;
+  font-weight: 600;
+}
+.print-stage .p-pay-due-val {
+  font-size: 13px;
+  font-weight: 700;
+  color: #fbe4b2;
+  font-variant-numeric: tabular-nums;
+}
+
+.print-stage .receipt-a5 .p-amount-words {
+  margin-top: 3px;
+  padding: 3px 7px;
+  background: #f7f4ec;
+  border: 1px solid #dfd7c8;
+  border-left: 3.5px solid #b28a43;
+}
+.print-stage .receipt-a5 .p-words-title {
+  font-size: 6.2px;
+  letter-spacing: 0.9px;
+  text-transform: uppercase;
+  color: #857a6c;
+  font-weight: 600;
+  margin-bottom: 1px;
+}
+.print-stage .receipt-a5 .p-words-text {
+  font-family: "Cormorant Garamond", Georgia, serif;
+  font-size: 11px;
+  font-style: italic;
+  font-weight: 600;
+  color: #29241d;
+  line-height: 1.1;
+}
+
+.print-stage .receipt-a5 .p-info-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+  margin-top: 4px;
+}
+.print-stage .receipt-a5 .p-info-box {
+  border-top: 1px solid #d8d1c6;
+  padding-top: 4px;
+}
+.print-stage .receipt-a5 .p-info-title {
+  color: #a36f24;
+  font-size: 6.5px;
+  letter-spacing: 0.75px;
+  text-transform: uppercase;
+  margin-bottom: 2px;
+  font-weight: 600;
+}
+.print-stage .receipt-a5 .p-info-text {
+  color: #504b44;
+  font-size: 7.8px;
+  line-height: 1.45;
+}
+
+.print-stage .receipt-a5 .p-remarks {
+  margin-top: 3px;
+  padding: 3px 7px;
+  background: linear-gradient(135deg, #fbf0dc, #f1f6f2);
+}
+.print-stage .receipt-a5--oldgold .p-remarks {
+  border: 1px solid #dfd2bb;
+  border-left: 3px solid #b28a43;
+}
+.print-stage .receipt-a5 .p-remarks-title {
+  font-size: 6.4px;
+  letter-spacing: 0.9px;
+  text-transform: uppercase;
+  color: #857a6c;
+  font-weight: 600;
+  margin-bottom: 1px;
+}
+.print-stage .receipt-a5 .p-remarks-text {
+  font-size: 7.7px;
+  line-height: 1.15;
+  color: #504b44;
+}
+
+/* Old Gold settlement & amount summary cards */
+.print-stage .p-og-settlement-card {
+  margin-top: 3px;
+  border: 1px solid #e0d7ca;
+  background: #fffefa;
+  padding: 3px 7px;
+}
+.print-stage .p-og-settlement-grid {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr 1fr;
+  gap: 8px;
+  align-items: end;
+}
+.print-stage .p-og-settle-label {
+  font-size: 6.5px;
+  color: #857a6c;
+  letter-spacing: 0.65px;
+  text-transform: uppercase;
+  font-weight: 600;
+  margin-bottom: 1px;
+}
+.print-stage .p-og-settle-value {
+  font-size: 8px;
+  font-weight: 600;
+  color: #29241d;
+  border-bottom: 1px solid #d8d0c3;
+  padding-bottom: 1px;
+}
+.print-stage .p-og-amount-card {
+  margin-top: 5px;
+  padding: 4px 7px;
+  background: #fffefa;
+  border: 1px solid #d8c7a8;
+  border-top: 2px solid #b8934d;
+  border-radius: 3px;
+  color: #29241d;
+}
+.print-stage .p-og-amount-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 2px 3px;
+  color: #7a3948;
+  font-size: 6px;
+  letter-spacing: 1.1px;
+  text-transform: uppercase;
+  font-weight: 800;
+}
+.print-stage .p-og-amount-title::after {
+  content: "";
+  height: 1px;
+  flex: 1;
+  background: linear-gradient(90deg, #d8c7a8, rgba(216, 199, 168, 0));
+}
+.print-stage .p-og-breakdown {
+  display: grid;
+  grid-template-columns: 1fr 0.85fr 1.2fr;
+  align-items: stretch;
+  gap: 5px;
+}
+.print-stage .p-og-breakdown-item {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  padding: 3px 8px;
+  background: #faf6ed;
+  border: 1px solid #e7dfd2;
+  border-radius: 2px;
+}
+.print-stage .p-og-breakdown-item span:first-child {
+  font-size: 5.9px;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  color: #857a6c;
+  font-weight: 700;
+}
+.print-stage .p-og-breakdown-item span:last-child {
+  font-size: 9px;
+  color: #29241d;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.print-stage .p-og-breakdown-final {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  background: #f4eadc;
+  border: 1px solid #d8c7a8;
+  border-left: 3px solid #7a3948;
+  border-radius: 2px;
+  color: #42232c;
+}
+.print-stage .p-og-final-label {
+  color: #7a3948;
+  font-size: 6.2px;
+  letter-spacing: 0.9px;
+  text-transform: uppercase;
+  font-weight: 800;
+}
+.print-stage .p-og-final-main {
+  display: flex;
+  align-items: baseline;
+  gap: 3px;
+  white-space: nowrap;
+}
+.print-stage .p-og-final-main .currency {
+  font-size: 12px;
+  color: #765a27;
+  font-weight: 600;
+}
+.print-stage .p-og-final-main .figure {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+  color: #42232c;
+  font-variant-numeric: tabular-nums;
+}
+.print-stage .p-invoice-balance-card {
+  margin-top: 3px;
+  padding: 2.5px 5px;
+  border: 1px solid #d8c7a8;
+  background: #faf6ed;
+  color: #29241d;
+}
+.print-stage .p-invoice-balance-title {
+  font-size: 5.6px;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  color: #7a3948;
+  font-weight: 800;
+  margin-bottom: 2px;
+}
+.print-stage .p-invoice-balance-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.2fr;
+  gap: 4px;
+  align-items: center;
+}
+.print-stage .p-invoice-balance-item {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 1.5px 4px;
+  border-bottom: 1px solid #e7dfd2;
+  font-size: 6.3px;
+}
+.print-stage .p-invoice-balance-item strong {
+  white-space: nowrap;
+  font-size: 6.6px;
+  font-variant-numeric: tabular-nums;
+}
+.print-stage .p-invoice-balance-item.final {
+  background: #f4eadc;
+  border-left: 2px solid #7a3948;
+  font-weight: 700;
+}
+
+.print-stage .receipt-foot .p-footer-disclaimer {
+  color: #7c7467;
+  font-size: 6.5px;
+  line-height: 1.35;
+}
+.print-stage .receipt-foot .p-footer-center {
+  text-align: center;
+  color: #7a2234;
+  font-family: "Cormorant Garamond", Georgia, serif;
+  font-size: 8px;
+  letter-spacing: 1.5px;
+}
+.print-stage .receipt-foot .p-signature {
+  text-align: right;
+  margin-top: 3.5mm;
+}
+.print-stage .receipt-foot .p-signature-line {
+  display: inline-block;
+  width: 108px;
+  padding-top: 3px;
+  border-top: 1px solid #5c574f;
+  font-size: 6.3px;
+  letter-spacing: 0.55px;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+
+/* Legacy helpers kept for CreditNoteSheet */
+.print-stage .rule {
+  border-top: 1px solid var(--print-gold);
+}
+.print-stage table.ptable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 8pt;
+}
+.print-stage table.ptable th {
+  background: #5b2a33;
+  color: #fff;
+  font-weight: 600;
+  text-align: left;
+  padding: 1.7mm 2mm;
+  font-size: 7pt;
+  letter-spacing: 0.04em;
+}
+.print-stage table.ptable td {
+  padding: 1.4mm 2mm;
+  border-bottom: 1px solid #d9cdb8;
+  vertical-align: top;
+}
+.print-stage table.ptable td.r,
+.print-stage table.ptable th.r {
+  text-align: right;
+}
+
+/* VOID stamp */
+.print-stage .void-stamp {
+  position: absolute;
+  top: 90mm;
+  left: 30mm;
+  transform: rotate(-22deg);
+  font-size: 46pt;
+  font-weight: 700;
+  color: rgba(180, 30, 30, 0.35);
+  border: 3px solid rgba(180, 30, 30, 0.35);
+  padding: 2mm 6mm;
+  letter-spacing: 0.1em;
+  pointer-events: none;
+  z-index: 10;
+}
+.print-stage .void-stamp.small {
+  top: 30mm;
+  left: 60mm;
+  font-size: 26pt;
+}
 
 /* Toolbar: shown on screen only. */
 .print-toolbar {
-  position: sticky; top: 0; z-index: 10; background: #fff; border-bottom: 1px solid #ddd;
-  padding: 8px 12px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: #fff;
+  border-bottom: 1px solid #ddd;
+  padding: 8px 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
 }
 
 @media screen {
-  .print-stage { background: #d9d6cf; padding: 16px 0 32px; min-height: 100vh; overflow-x: auto; }
-  .print-stage > * { margin: 0 auto 8mm; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25); }
+  .print-stage {
+    background: #e8e5de;
+    padding: 16px 0 32px;
+    min-height: 100vh;
+    overflow-x: auto;
+  }
+  .print-stage > *,
+  .print-stage .page,
+  .print-stage .receipt-a5 {
+    margin: 0 auto 8mm;
+  }
+  .print-stage .page,
+  .print-stage .receipt-a5 {
+    box-shadow: 0 1px 6px rgba(0, 0, 0, 0.18);
+  }
 }
+
 /* Phones: scale the pages down so they fit the width without sideways scrolling of the page. */
 @media screen and (max-width: 820px) {
-  .print-stage { zoom: 0.42; }
+  .print-stage {
+    zoom: 0.42;
+  }
 }
 
 @media print {
-  @page { size: A4 portrait; margin: 0; }
-  html, body { background: #fff !important; margin: 0 !important; }
-  .no-print { display: none !important; }
-  .print-stage { background: none; padding: 0; min-height: 0; overflow: visible; zoom: 1; }
-  .print-stage > * { margin: 0 !important; box-shadow: none !important; }
-  /* Each sheet starts a new printed page; the first one does not add a blank page before it. */
-  .print-stage > * + * { break-before: page; }
-  .page, .receipt-a5, .print-stage { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  @page {
+    size: A4 portrait;
+    margin: 0;
+  }
+  html,
+  body {
+    background: #fff !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .print-stage {
+    background: #fff !important;
+    padding: 0 !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    zoom: 1 !important;
+  }
+  .print-stage > *,
+  .print-stage .page,
+  .print-stage .receipt-a5 {
+    margin: 0 !important;
+    box-shadow: none !important;
+  }
+  .print-stage .page,
+  .print-stage .receipt-a5 {
+    break-inside: avoid;
+    page-break-inside: avoid;
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+  .print-stage > * + *,
+  .print-stage .page + .page,
+  .print-stage .receipt-a5 + .receipt-a5 {
+    break-before: page;
+    page-break-before: always;
+  }
+  .print-stage,
+  .print-stage .page,
+  .print-stage .receipt-a5 {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
 }
