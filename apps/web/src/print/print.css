@@ -15,8 +15,17 @@
 .print-stage {
   font-family: "Montserrat", Arial, sans-serif;
   color: var(--print-ink);
+  color-scheme: only light !important;
   -webkit-print-color-adjust: exact;
   print-color-adjust: exact;
+}
+html:has(.print-stage),
+html:has(.print-stage) body,
+html:has(.print-stage) #root {
+  background: #ffffff !important;
+  background-color: #ffffff !important;
+  color: var(--print-ink) !important;
+  color-scheme: only light !important;
 }
 .print-stage .serif {
   font-family: "Cormorant Garamond", Georgia, serif;
@@ -1436,9 +1445,15 @@
     size: A4 portrait;
     margin: 0;
   }
+  :root,
   html,
-  body {
-    background: #fff !important;
+  html.dark,
+  body,
+  #root {
+    background: #ffffff !important;
+    background-color: #ffffff !important;
+    color: var(--print-ink) !important;
+    color-scheme: only light !important;
     margin: 0 !important;
     padding: 0 !important;
   }
@@ -1446,11 +1461,20 @@
     display: none !important;
   }
   .print-stage {
-    background: #fff !important;
+    background: #ffffff !important;
+    background-color: #ffffff !important;
+    color-scheme: only light !important;
     padding: 0 !important;
     min-height: 0 !important;
     overflow: visible !important;
     zoom: 1 !important;
+  }
+  .print-stage .page,
+  .print-stage .receipt-a5 {
+    background: #ffffff !important;
+    background-color: #ffffff !important;
+    color: var(--print-ink) !important;
+    color-scheme: only light !important;
   }
   .print-stage > *,
   .print-stage .page,

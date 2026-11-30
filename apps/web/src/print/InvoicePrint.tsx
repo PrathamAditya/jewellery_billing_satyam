@@ -304,7 +304,14 @@ function FrontPage({
               <div className="p-info-box">
                 <div className="p-info-title">Terms &amp; Conditions</div>
                 <div className="p-info-text">
-                  {header.texts.invoiceTerms.map((t, i) => (
+                  {(header.texts.invoiceTerms.length > 0
+                    ? header.texts.invoiceTerms
+                    : [
+                        "Quote invoice number with every subsequent payment.",
+                        "Certified 100% hallmarked jewellery as per BIS guidelines.",
+                        "Balance amount is payable as per the agreed arrangement.",
+                      ]
+                  ).map((t, i) => (
                     <div key={i}>
                       {i + 1}. {t}
                     </div>

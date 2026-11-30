@@ -1,9 +1,10 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 import { copyOrder, type CreditNoteDetail, type InvoiceResponse, type OldGoldResponse, type PaymentResponse, type SettingsSnapshot, type SettlementResponse } from "@jewellery/shared";
 import { api, ApiError } from "../api";
 import { btnPrimary, btnSecondary, inputClass } from "../customers/ui";
 import { navigate } from "../router";
 import BusinessBanner from "../settings/BusinessBanner";
+import { applyTheme } from "../theme";
 import { InvoiceSheets } from "./InvoicePrint";
 import { OldGoldSheets, PaymentReceipt, ReceiptSheet } from "./ReceiptPrint";
 import { CreditNoteSheet } from "./CreditNotePrint";
@@ -14,15 +15,20 @@ import "./fonts";
 
 type Choice = "first" | "second" | "both";
 
-/** Prints the stored header snapshot (spec 003 R5). Documents from before the snapshot print from the current settings. */
+/** Prints the stored header snapshot (spec 003 R5). Documents without saved business details fall back to current settings. */
 async function headerFor(doc: { header: Record<string, unknown> | null }): Promise<Header> {
-  return doc.header ? (doc.header as unknown as Header) : api<SettingsSnapshot>("/api/settings");
+  const snap = doc.header as unknown as Header | null;
+  if (snap?.business?.legalName?.trim()) return snap;
+  return api<SettingsSnapshot>("/api/settings");
 }
 
 const messageOf = (e: unknown) => (e instanceof ApiError ? e.message : "Could not load this document. Check the connection and try again.");
 
 /** Routes: #/print/invoice/:id, #/print/payment/:id, #/print/old-gold/:id, #/print/credit-note/:id */
 export function PrintRoute({ path }: { path: string }) {
+  useLayoutEffect(() => {
+    applyTheme("light");
+  }, []);
   const [, kind, id] = path.split("/").filter(Boolean);
   if (kind === "invoice" && id) return <InvoicePrintPage id={id} />;
   if (kind === "payment" && id) return <PaymentPrintPage id={id} />;

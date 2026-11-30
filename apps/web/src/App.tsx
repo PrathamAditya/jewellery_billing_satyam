@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useState } from "react";
+import { Suspense, lazy, useEffect, useLayoutEffect, useState } from "react";
 import { healthResponseSchema } from "@jewellery/shared";
 import AccountMenu from "./AccountMenu";
 import Login from "./Login";
@@ -144,7 +144,8 @@ function Shell() {
   const { can, user } = useAuth();
   // Print views are always light (spec 014 R6); the chosen screen theme comes back when leaving them.
   const onPrint = path.startsWith("/print/");
-  useEffect(() => applyTheme(onPrint ? "light" : currentTheme()), [onPrint]);
+  if (onPrint) applyTheme("light");
+  useLayoutEffect(() => applyTheme(onPrint ? "light" : currentTheme()), [onPrint]);
   // Print views show only the document, with no app header (spec 014 R1).
   if (path.startsWith("/print/")) {
     return (
@@ -210,6 +211,10 @@ function Shell() {
 
 function Gate() {
   const { user } = useAuth();
+  const path = usePath();
+  useLayoutEffect(() => {
+    if (path.startsWith("/print/")) applyTheme("light");
+  }, [path]);
   if (user === undefined) {
     return <main className="min-h-screen bg-stone-50 flex items-center justify-center text-stone-500">Loading...</main>;
   }
