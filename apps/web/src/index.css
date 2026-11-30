@@ -64,3 +64,26 @@
   background-color: #1c1917;
   color: #f5f5f4;
 }
+
+/* Print views and printed PDFs must always render on a pure white light-mode canvas, never dark mode. */
+html:has(.print-stage),
+html:has(.print-stage) body,
+html:has(.print-stage) #root {
+  background: #ffffff !important;
+  background-color: #ffffff !important;
+  color: #25231f !important;
+  color-scheme: only light !important;
+}
+
+@media print {
+  :root,
+  html,
+  html.dark,
+  body,
+  #root {
+    background: #ffffff !important;
+    background-color: #ffffff !important;
+    color: #1c1917 !important;
+    color-scheme: only light !important;
+  }
+}

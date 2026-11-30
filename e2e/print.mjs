@@ -172,6 +172,30 @@ await openPrint(`/print/invoice/${inv.body.id}`, invNo);
 const fits = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 ok(fits, "the print preview on a 390 px phone does not scroll sideways");
 
+// ---- dark mode never turns a printed invoice or receipt dark ----
+await page.setViewportSize({ width: 1280, height: 1000 });
+await page.emulateMedia({ colorScheme: "dark" });
+await page.evaluate(() => localStorage.setItem("jb-theme", "dark"));
+await openPrint(`/print/invoice/${inv.body.id}`, invNo);
+const lightCheck = await page.evaluate(() => {
+  const html = document.documentElement;
+  const pageEl = document.querySelector(".print-stage .page");
+  return {
+    hasDarkClass: html.classList.contains("dark"),
+    pageBg: pageEl ? getComputedStyle(pageEl).backgroundColor : "",
+    rootBg: getComputedStyle(document.getElementById("root")).backgroundColor,
+  };
+});
+ok(!lightCheck.hasDarkClass && lightCheck.pageBg === "rgb(255, 255, 255)" && lightCheck.rootBg === "rgb(255, 255, 255)", `dark mode print stays pure white (${JSON.stringify(lightCheck)})`);
+await page.emulateMedia({ media: "print", colorScheme: "dark" });
+const printBg = await page.evaluate(() => ({
+  bodyBg: getComputedStyle(document.body).backgroundColor,
+  pageBg: getComputedStyle(document.querySelector(".print-stage .page")).backgroundColor,
+}));
+ok(printBg.bodyBg === "rgb(255, 255, 255)" && printBg.pageBg === "rgb(255, 255, 255)", `print media in dark OS mode stays white (${JSON.stringify(printBg)})`);
+await page.emulateMedia({ media: null, colorScheme: "light" });
+await page.evaluate(() => localStorage.removeItem("jb-theme"));
+
 ok([...hosts].every((h) => h === new URL(B).host), "print pages load nothing from another host (fonts ship with the app)");
 ok(errors.length === 0, "no browser errors" + (errors.length ? `: ${errors.join(" | ")}` : ""));
 
