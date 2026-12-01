@@ -76,6 +76,42 @@ export function paginateByUnits<T>(rows: T[], unitsOf: (row: T) => number, capCo
   return pages;
 }
 
+/**
+ * Forward-filling invoice pagination: fills continuation pages up to `capCont` first
+ * (leaving at least one row for the final page so it never renders empty above the summary),
+ * while holding the final page to `capLast`. Prevents leaving large empty gaps on page 1.
+ */
+export function paginateInvoiceFronts<T>(rows: T[], unitsOf: (row: T) => number, capCont: number, capLast: number): T[][] {
+  if (rows.length === 0) return [[]];
+  const totalUnits = rows.reduce((s, r) => s + unitsOf(r), 0);
+  if (totalUnits <= capLast) return [rows];
+
+  const pages: T[][] = [];
+  let i = 0;
+  while (i < rows.length) {
+    const remaining = rows.slice(i);
+    if (remaining.reduce((s, r) => s + unitsOf(r), 0) <= capLast) {
+      pages.push(remaining);
+      break;
+    }
+    const cur: T[] = [];
+    let used = 0;
+    while (i < rows.length - 1) {
+      const u = unitsOf(rows[i]!);
+      if (cur.length > 0 && used + u > capCont) break;
+      cur.push(rows[i]!);
+      used += u;
+      i++;
+    }
+    if (cur.length === 0 && i < rows.length) {
+      cur.push(rows[i]!);
+      i++;
+    }
+    pages.push(cur);
+  }
+  return pages;
+}
+
 /** Spec 014 R9 / R11: the metal line under an item, from its purity and HSN. */
 export function metalLine(purity: string, hsn: string): string {
   if (hsn === "9988") return "Job work";

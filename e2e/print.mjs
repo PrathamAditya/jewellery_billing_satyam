@@ -89,6 +89,8 @@ const invNo = inv.body.invoiceNo;
 
 const long = await api("POST", "/api/invoices", invoiceBody(Array.from({ length: 20 }, (_, i) => line(1000 + i, 1000000000, `Bangle ${i + 1}`))));
 ok(long.status === 201, "20-line invoice saved");
+const twelve = await api("POST", "/api/invoices", invoiceBody(Array.from({ length: 12 }, (_, i) => line(1000 + i, 1000000000, `Ring ${i + 1}`))));
+ok(twelve.status === 201, "12-line invoice saved");
 
 const voided = await api("POST", "/api/invoices", invoiceBody([line(5000, 1000000000)]));
 const voidRes = await api("POST", `/api/invoices/${voided.body.id}/void`, { reason: "print check" });
@@ -125,19 +127,25 @@ const t1 = textOf(f1);
 for (const s of [invNo, "2,00,313.30", "3,004.70", "+ ₹ 0.30", "2,06,323.00", "Rupees Two Lakh Six Thousand Three Hundred Twenty Three Only.", "1,89,323.00"]) {
   ok(t1.includes(s), `printed: ${s}`);
 }
+ok(!t1.includes("Advance Payments") && !t1.includes("Old Gold / Old Jewellery"), "settlement hides empty Advance and Old Gold sections");
+ok(!t1.includes("Advance Reference") && !t1.includes("Less: Advance Received") && !t1.includes("Less: Settlement Discounts"), "settlement hides empty reference boxes and zero-value summary rows");
 
 await openPrint(`/print/invoice/${inv.body.id}`, invNo);
 const fBoth = await saveAsPdf("print-invoice-both-copies");
 ok(pagesOf(fBoth) === 4, `both copies (the default): 4 pages, shop then customer (got ${pagesOf(fBoth)})`);
 
+await openPrint(`/print/invoice/${twelve.body.id}`, twelve.body.invoiceNo);
+await page.selectOption("select", "first");
+const fTwelve = await saveAsPdf("print-invoice-12-lines");
+ok(pagesOf(fTwelve) === 3, `12 lines: 2 fronts + 1 settlement = 3 pages with no blank page 2 (got ${pagesOf(fTwelve)})`);
+const page1RowCount = await page.evaluate(() => document.querySelectorAll(".print-stage .page:first-child table.p-items tbody tr").length);
+ok(page1RowCount >= 10, `12 lines fills page 1 without large blank gap (${page1RowCount} rows on page 1)`);
+
 await openPrint(`/print/invoice/${long.body.id}`, long.body.invoiceNo);
 await page.selectOption("select", "first");
 const fLong = await saveAsPdf("print-invoice-20-lines");
-// Spec 014 R7 changed on 2026-11-25 (feedback point 8): rows go on pages by their height, so how many sheets 20 lines need depends on
-// the footer (bank, terms). What must hold: whole sheets (a front and a back each), at least two fronts, every line printed once,
-// nothing cut off, and the settlement on the back of the last sheet.
 const longText = textOf(fLong);
-ok(pagesOf(fLong) >= 4 && pagesOf(fLong) % 2 === 0, `20 lines: two or more fronts, each with a back (got ${pagesOf(fLong)} pages)`);
+ok(pagesOf(fLong) >= 3, `20 lines: two or more fronts plus settlement with no blank pages (got ${pagesOf(fLong)} pages)`);
 ok(Array.from({ length: 20 }, (_, i) => (longText.match(new RegExp(`Bangle ${i + 1}(?!\\d)`, "g")) ?? []).length).every((n) => n === 1), "every one of the 20 lines is printed exactly once");
 ok(longText.indexOf("Settlement and Payment Record") > longText.indexOf("Bangle 20"), "the settlement is the back of the last sheet, after the 20th line");
 ok(!(await page.evaluate(() => [...document.querySelectorAll("[data-front-main]")].some((m) => m.scrollHeight > m.clientHeight + 1))), "no sheet has content cut off");

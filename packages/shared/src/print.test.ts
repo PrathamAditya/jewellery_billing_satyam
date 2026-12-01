@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { copyOrder, formatRoundOffPrint, formatWeightPrint, metalLine, paginate, paginateByUnits, rowUnits } from "./print";
+import { copyOrder, formatRoundOffPrint, formatWeightPrint, metalLine, paginate, paginateByUnits, paginateInvoiceFronts, rowUnits } from "./print";
 
 describe("formatWeightPrint (spec 014 R5)", () => {
   it.each([
@@ -86,5 +86,22 @@ describe("rowUnits and paginateByUnits (feedback point 8)", () => {
   });
   it("no rows is one empty page, like paginate", () => {
     expect(paginateByUnits([], one, 12, 7)).toEqual([[]]);
+  });
+});
+
+describe("paginateInvoiceFronts (forward-fill)", () => {
+  const one = () => 1;
+  it("packs page 1 full instead of leaving large empty gaps on multi-page invoices", () => {
+    const rows12 = Array.from({ length: 12 }, (_, i) => i + 1);
+    expect(paginateInvoiceFronts(rows12, one, 13, 6).map((p) => p.length)).toEqual([11, 1]);
+    const rows19 = Array.from({ length: 19 }, (_, i) => i + 1);
+    expect(paginateInvoiceFronts(rows19, one, 13, 6).map((p) => p.length)).toEqual([13, 6]);
+    const rows20 = Array.from({ length: 20 }, (_, i) => i + 1);
+    expect(paginateInvoiceFronts(rows20, one, 13, 6).map((p) => p.length)).toEqual([13, 6, 1]);
+  });
+  it("keeps short bills on a single page and never drops an oversized row", () => {
+    expect(paginateInvoiceFronts([1, 2, 3], one, 13, 6)).toEqual([[1, 2, 3]]);
+    expect(paginateInvoiceFronts([1], () => 99, 13, 6)).toEqual([[1]]);
+    expect(paginateInvoiceFronts([], one, 13, 6)).toEqual([[]]);
   });
 });

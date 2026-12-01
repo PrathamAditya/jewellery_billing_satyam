@@ -50,8 +50,8 @@ const settlement = {
   lines: [{ allocationId: "a", paymentId: "p", date: "2026-10-30", mode: "Cash", reference: "", type: "Advance", amountPaise: 1_700_000, paymentRemainingPaise: 0, receiptNo: "PAY-0001" }],
 } as unknown as SettlementResponse;
 
-const render = (inv: InvoiceResponse, s: SettlementResponse | null = settlement) =>
-  renderToStaticMarkup(createElement(InvoiceSheets, { invoice: inv, settlement: s, header, copyLabel: "SHOP COPY" }));
+const render = (inv: InvoiceResponse, s: SettlementResponse | null = settlement, duplexBlankBacks = false) =>
+  renderToStaticMarkup(createElement(InvoiceSheets, { invoice: inv, settlement: s, header, copyLabel: "SHOP COPY", duplexBlankBacks }));
 const pageCount = (html: string) => html.split('class="page"').length - 1;
 
 describe("invoice print: reference figures", () => {
@@ -84,6 +84,32 @@ describe("invoice print: reference figures", () => {
     expect(html).toContain("PAY-0001");
     expect(html).toContain("OGP-0001");
     expect(html).toContain("PAY-0002");
+  });
+
+  it("hides empty Advance Payments section, zero summary rows, and does not duplicate payment receipts into Advance Reference", () => {
+    const noAdvance = {
+      ...settlement,
+      receivedPaise: 3_000_000,
+      balanceDuePaise: 17_632_300,
+      advanceReference: "PAY-0007, PAY-0007, PAY-0008",
+      lines: [
+        { allocationId: "o1", paymentId: "po1", date: "2026-11-26", mode: "Old Gold", reference: "OGP-0004", type: "Old gold", kind: "old_gold", amountPaise: 1_000_000, paymentRemainingPaise: 0, receiptNo: null, fromCustomer: null },
+        { allocationId: "p1", paymentId: "pp1", date: "2026-11-26", mode: "Cash", reference: "PAY-0007", type: "Later payment", kind: "invoice_payment", amountPaise: 1_500_000, paymentRemainingPaise: 0, receiptNo: "PAY-0007", fromCustomer: null },
+        { allocationId: "p2", paymentId: "pp2", date: "2026-11-26", mode: "UPI", reference: "PAY-0007", type: "Later payment", kind: "invoice_payment", amountPaise: 500_000, paymentRemainingPaise: 0, receiptNo: "PAY-0007", fromCustomer: null },
+      ],
+    } as unknown as SettlementResponse;
+    const html = render(invoice(1), noAdvance);
+    expect(html).toContain("Old Gold / Old Jewellery");
+    expect(html).toContain("Payments Received");
+    expect(html).not.toContain("Advance Payments");
+    expect(html).not.toContain("Advance Reference");
+    expect(html).not.toContain("Order / Job Reference");
+    expect(html).not.toContain("Less: Advance Received");
+    expect(html).not.toContain("Less: Credit Notes");
+    expect(html).not.toContain("Less: Settlement Discounts");
+    expect(html).not.toContain("PAY-0007, PAY-0007");
+    expect(html).toContain("Payment Reference");
+    expect(html).toContain("OGP-0004");
   });
 
   it("never prints internal fields: gold and labour rates are not in the markup", () => {
@@ -125,14 +151,21 @@ describe("invoice print: pages", () => {
     expect(html.indexOf("Total invoice value")).toBeGreaterThan(html.indexOf(`>Item ${n}<`));
     expect(html.split("Settlement and Payment Record").length - 1).toBe(1);
     const fronts = html.split("Continued on the next page.").length - 1;
-    expect(pageCount(html)).toBe(2 * (fronts + 1)); // a front and a back for every sheet
+    expect(pageCount(html)).toBe(fronts + 2); // continuation fronts + final front + settlement, no blank pages
   });
 
-  it("15 lines: two fronts, a blank back after the first, and the settlement on the last back", () => {
-    const html = render(invoice(15));
-    expect(pageCount(html)).toBe(4);
-    expect(html).toContain("Continued on the next page.");
-    expect(html.indexOf("Settlement and Payment Record")).toBeGreaterThan(html.indexOf("Item 15"));
+  it("12 and 15 lines: two fronts and the settlement without a blank page 2, and fills page 1 forward", () => {
+    const html12 = render(invoice(12));
+    expect(pageCount(html12)).toBe(3);
+    const continuedAt = html12.indexOf("Continued on the next page.");
+    expect(html12.indexOf(">Item 11<")).toBeLessThan(continuedAt);
+    expect(html12.indexOf(">Item 12<")).toBeGreaterThan(continuedAt);
+
+    const html15 = render(invoice(15));
+    expect(pageCount(html15)).toBe(3);
+    expect(html15).toContain("Continued on the next page.");
+    expect(html15.indexOf("Settlement and Payment Record")).toBeGreaterThan(html15.indexOf("Item 15"));
+    expect(pageCount(render(invoice(15), settlement, true))).toBe(4);
   });
 
   it("with no settlement loaded, the back shows nothing received and the full value due", () => {
