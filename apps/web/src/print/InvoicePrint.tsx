@@ -5,7 +5,7 @@ import {
   formatRoundOffPrint,
   formatWeightPrint,
   metalLine,
-  paginateByUnits,
+  paginateInvoiceFronts,
   rowUnits,
   type InvoiceResponse,
   type PaymentKind,
@@ -28,18 +28,18 @@ export function niceDate(iso: string): string {
   return new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { day: "2-digit", month: "long", year: "numeric", timeZone: "UTC" });
 }
 
-export type InvoiceSheetsProps = { invoice: InvoiceResponse; settlement: SettlementResponse | null; header: Header; copyLabel: string };
+export type InvoiceSheetsProps = { invoice: InvoiceResponse; settlement: SettlementResponse | null; header: Header; copyLabel: string; duplexBlankBacks?: boolean };
 
 /**
- * One copy of the invoice: the tax invoice front on each page, and the settlement page as the back of the last page (spec 014 R7).
- * Earlier continuation pages get a blank back so the settlement stays on the back of the last sheet.
+ * One copy of the invoice: the tax invoice front on each page, and the settlement page as the back of the last page.
+ * Blank backs after continuation pages are omitted by default so PDF exports never contain empty pages; pass `duplexBlankBacks` for physical duplex alignment.
  */
-export function InvoiceSheets({ invoice, settlement, header, copyLabel }: InvoiceSheetsProps) {
+export function InvoiceSheets({ invoice, settlement, header, copyLabel, duplexBlankBacks = false }: InvoiceSheetsProps) {
   const calc = invoice.calc as StoredCalc;
   // Feedback point 8: rows go on pages by their height. The starting room is a guess; after the page is laid out, any page whose
   // content does not fit gives up one unit and the rows are placed again, until nothing is cut off or overlaps the footer.
-  const [caps, setCaps] = useState({ cont: 12, last: 9 });
-  const pages = paginateByUnits(invoice.lines, (l) => rowUnits(l.description), caps.cont, caps.last);
+  const [caps, setCaps] = useState({ cont: 14, last: 9 });
+  const pages = paginateInvoiceFronts(invoice.lines, (l) => rowUnits(l.description), caps.cont, caps.last);
   const last = pages.length - 1;
   const root = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -61,7 +61,7 @@ export function InvoiceSheets({ invoice, settlement, header, copyLabel }: Invoic
       {pages.map((rows, i) => (
         <Fragment key={i}>
           <FrontPage invoice={invoice} calc={calc} header={header} copyLabel={copyLabel} rows={rows} pageNo={i + 1} isLast={i === last} pending={pending} />
-          {i === last && !pending ? <SettlementPage invoice={invoice} calc={calc} header={header} settlement={settlement} /> : <div className="page" />}
+          {i === last && !pending ? <SettlementPage invoice={invoice} calc={calc} header={header} settlement={settlement} /> : duplexBlankBacks ? <div className="page" /> : null}
         </Fragment>
       ))}
     </div>
@@ -375,6 +375,13 @@ function SettlementPage({
   const orderRefs = [...new Set(lines.map((l) => l.orderNo).filter((r): r is string => Boolean(r)))].join(", ");
   const advanceRefs = [...new Set(advanceLines.map((l) => l.receiptNo ?? l.reference).filter((r) => r && r !== "-"))].join(", ");
   const paymentRefs = [...new Set(paymentLines.map((l) => l.receiptNo ?? l.reference).filter((r) => r && r !== "-"))].join(", ");
+  const hasAnySettlement = lines.length > 0 || creditLines.length > 0;
+  const refBoxes = [
+    { label: "Old Gold Receipt", value: oldGoldRefs },
+    { label: "Order / Job Reference", value: orderRefs },
+    { label: "Advance Reference", value: advanceRefs },
+    { label: "Payment Reference", value: paymentRefs },
+  ].filter((b) => Boolean(b.value));
 
   return (
     <div className="page">
@@ -396,152 +403,140 @@ function SettlementPage({
         </div>
 
         {/* OLD GOLD */}
-        <div className="p-back-section">
-          <div className="p-back-section-head">
-            <h2>Old Gold / Old Jewellery</h2>
-            <span>Settlement adjustment</span>
-          </div>
-          <div className="p-back-content">
-            <table className="p-data-table">
-              <thead>
-                <tr>
-                  <th style={{ width: "24%" }}>Date</th>
-                  <th>Reference / Receipt No.</th>
-                  <th className="right" style={{ width: "26%" }}>Amount</th>
-                </tr>
-              </thead>
-              <tbody>
-                {oldGoldLines.map((l) => (
-                  <tr key={l.allocationId}>
-                    <td>{niceDate(l.date)}</td>
-                    <td>
-                      {l.reference}
-                      {l.fromCustomer ? ` (of ${l.fromCustomer})` : ""}
-                    </td>
-                    <td className="right">{money(l.amountPaise)}</td>
-                  </tr>
-                ))}
-                {oldGoldLines.length === 0 && (
+        {oldGoldLines.length > 0 && (
+          <div className="p-back-section">
+            <div className="p-back-section-head">
+              <h2>Old Gold / Old Jewellery</h2>
+              <span>Settlement adjustment</span>
+            </div>
+            <div className="p-back-content">
+              <table className="p-data-table">
+                <thead>
                   <tr>
-                    <td colSpan={3} style={{ color: "#7c7467" }}>Nothing received yet</td>
+                    <th style={{ width: "24%" }}>Date</th>
+                    <th>Reference / Receipt No.</th>
+                    <th className="right" style={{ width: "26%" }}>Amount</th>
                   </tr>
-                )}
-                <tr className="p-settlement-table-total">
-                  <td colSpan={2}>Total old gold value</td>
-                  <td className="right">{money(oldGoldTotal)}</td>
-                </tr>
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {oldGoldLines.map((l) => (
+                    <tr key={l.allocationId}>
+                      <td>{niceDate(l.date)}</td>
+                      <td>
+                        {l.reference}
+                        {l.fromCustomer ? ` (of ${l.fromCustomer})` : ""}
+                      </td>
+                      <td className="right">{money(l.amountPaise)}</td>
+                    </tr>
+                  ))}
+                  <tr className="p-settlement-table-total">
+                    <td colSpan={2}>Total old gold value</td>
+                    <td className="right">{money(oldGoldTotal)}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
           </div>
-        </div>
+        )}
 
         {/* ADVANCE */}
-        <div className="p-back-section">
-          <div className="p-back-section-head">
-            <h2>Advance Payments</h2>
-            <span>Received before / against sale</span>
-          </div>
-          <div className="p-back-content">
-            <table className="p-data-table">
-              <thead>
-                <tr>
-                  <th style={{ width: "18%" }}>Date</th>
-                  <th style={{ width: "16%" }}>Mode</th>
-                  <th style={{ width: "25%" }}>Reference / Transaction No.</th>
-                  <th style={{ width: "21%" }}>Type</th>
-                  <th className="right" style={{ width: "20%" }}>Amount</th>
-                </tr>
-              </thead>
-              <tbody>
-                {advanceLines.map((l) => (
-                  <tr key={l.allocationId}>
-                    <td>{niceDate(l.date)}</td>
-                    <td>{l.mode}</td>
-                    <td>
-                      {l.reference}
-                      {l.fromCustomer ? ` (of ${l.fromCustomer})` : ""}
-                    </td>
-                    <td>{l.type}</td>
-                    <td className="right">{money(l.amountPaise)}</td>
-                  </tr>
-                ))}
-                {advanceLines.length === 0 && (
+        {advanceLines.length > 0 && (
+          <div className="p-back-section">
+            <div className="p-back-section-head">
+              <h2>Advance Payments</h2>
+              <span>Received before / against sale</span>
+            </div>
+            <div className="p-back-content">
+              <table className="p-data-table">
+                <thead>
                   <tr>
-                    <td colSpan={5} style={{ color: "#7c7467" }}>Nothing received yet</td>
+                    <th style={{ width: "18%" }}>Date</th>
+                    <th style={{ width: "16%" }}>Mode</th>
+                    <th style={{ width: "25%" }}>Reference / Transaction No.</th>
+                    <th style={{ width: "21%" }}>Type</th>
+                    <th className="right" style={{ width: "20%" }}>Amount</th>
                   </tr>
-                )}
-                <tr className="p-settlement-table-total">
-                  <td colSpan={4}>Total advance payments</td>
-                  <td className="right">{money(advanceTotal)}</td>
-                </tr>
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {advanceLines.map((l) => (
+                    <tr key={l.allocationId}>
+                      <td>{niceDate(l.date)}</td>
+                      <td>{l.mode}</td>
+                      <td>
+                        {l.reference}
+                        {l.fromCustomer ? ` (of ${l.fromCustomer})` : ""}
+                      </td>
+                      <td>{l.type}</td>
+                      <td className="right">{money(l.amountPaise)}</td>
+                    </tr>
+                  ))}
+                  <tr className="p-settlement-table-total">
+                    <td colSpan={4}>Total advance payments</td>
+                    <td className="right">{money(advanceTotal)}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
           </div>
-        </div>
+        )}
 
         {/* PAYMENTS RECEIVED */}
-        <div className="p-back-section">
-          <div className="p-back-section-head">
-            <h2>Payments Received</h2>
-            <span>At Sale / Post-Delivery Receipts</span>
-          </div>
-          <div className="p-back-content">
-            <table className="p-data-table">
-              <thead>
-                <tr>
-                  <th style={{ width: "18%" }}>Date</th>
-                  <th style={{ width: "18%" }}>Mode</th>
-                  <th style={{ width: "25%" }}>Reference / Transaction No.</th>
-                  <th style={{ width: "19%" }}>Type</th>
-                  <th className="right" style={{ width: "20%" }}>Amount</th>
-                </tr>
-              </thead>
-              <tbody>
-                {paymentLines.map((l) => (
-                  <tr key={l.allocationId}>
-                    <td>{niceDate(l.date)}</td>
-                    <td>{l.mode}</td>
-                    <td>
-                      {l.reference}
-                      {l.fromCustomer ? ` (of ${l.fromCustomer})` : ""}
-                    </td>
-                    <td>{l.type}</td>
-                    <td className="right">{money(l.amountPaise)}</td>
-                  </tr>
-                ))}
-                {paymentLines.length === 0 && (
+        {(paymentLines.length > 0 || !hasAnySettlement) && (
+          <div className="p-back-section">
+            <div className="p-back-section-head">
+              <h2>Payments Received</h2>
+              <span>At Sale / Post-Delivery Receipts</span>
+            </div>
+            <div className="p-back-content">
+              <table className="p-data-table">
+                <thead>
                   <tr>
-                    <td colSpan={5} style={{ color: "#7c7467" }}>Nothing received yet</td>
+                    <th style={{ width: "18%" }}>Date</th>
+                    <th style={{ width: "18%" }}>Mode</th>
+                    <th style={{ width: "25%" }}>Reference / Transaction No.</th>
+                    <th style={{ width: "19%" }}>Type</th>
+                    <th className="right" style={{ width: "20%" }}>Amount</th>
                   </tr>
-                )}
-                <tr className="p-settlement-table-total">
-                  <td colSpan={4}>Total payments received</td>
-                  <td className="right">{money(paymentTotal)}</td>
-                </tr>
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {paymentLines.map((l) => (
+                    <tr key={l.allocationId}>
+                      <td>{niceDate(l.date)}</td>
+                      <td>{l.mode}</td>
+                      <td>
+                        {l.reference}
+                        {l.fromCustomer ? ` (of ${l.fromCustomer})` : ""}
+                      </td>
+                      <td>{l.type}</td>
+                      <td className="right">{money(l.amountPaise)}</td>
+                    </tr>
+                  ))}
+                  {paymentLines.length === 0 && (
+                    <tr>
+                      <td colSpan={5} style={{ color: "#7c7467" }}>Nothing received yet</td>
+                    </tr>
+                  )}
+                  <tr className="p-settlement-table-total">
+                    <td colSpan={4}>Total payments received</td>
+                    <td className="right">{money(paymentTotal)}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
           </div>
-        </div>
+        )}
 
         {/* REFERENCES */}
-        <div className="p-reference-grid">
-          <div className="p-reference-box">
-            <div className="label">Old Gold Receipt</div>
-            <div className="p-reference-value">{oldGoldRefs || "—"}</div>
+        {refBoxes.length > 0 && (
+          <div className="p-reference-grid" style={{ gridTemplateColumns: `repeat(${refBoxes.length}, minmax(0, 1fr))` }}>
+            {refBoxes.map((b) => (
+              <div className="p-reference-box" key={b.label}>
+                <div className="label">{b.label}</div>
+                <div className="p-reference-value">{b.value}</div>
+              </div>
+            ))}
           </div>
-          <div className="p-reference-box">
-            <div className="label">Order / Job Reference</div>
-            <div className="p-reference-value">{orderRefs || "—"}</div>
-          </div>
-          <div className="p-reference-box">
-            <div className="label">Advance Reference</div>
-            <div className="p-reference-value">{advanceRefs || settlement?.advanceReference || "—"}</div>
-          </div>
-          <div className="p-reference-box">
-            <div className="label">Payment Reference</div>
-            <div className="p-reference-value">{paymentRefs || "—"}</div>
-          </div>
-        </div>
+        )}
 
         {/* FINAL SETTLEMENT */}
         <div className="p-settlement-final">
@@ -564,30 +559,36 @@ function SettlementPage({
               <span>Invoice Value</span>
               <strong>{money(calc.payablePaise)}</strong>
             </div>
-            <div className="p-settle-row">
-              <span>Less: Old Gold / Jewellery</span>
-              <strong>{money(oldGoldTotal)}</strong>
-            </div>
-            <div className="p-settle-row">
-              <span>Less: Advance Received</span>
-              <strong>{money(advanceTotal)}</strong>
-            </div>
-            <div className="p-settle-row">
-              <span>Less: Payments Received</span>
-              <strong>{money(paymentTotal)}</strong>
-            </div>
-            <div className="p-settle-row">
-              <span>Less: Credit Notes / Sales Returns</span>
-              <strong>{money(creditTotal)}</strong>
-            </div>
-            <div className="p-settle-row">
-              <span>Less: Settlement Discounts / Waivers</span>
-              <strong>{money(0)}</strong>
-            </div>
-            <div className="p-settle-row">
-              <span><strong>Total Received / Adjusted</strong></span>
-              <strong>{money(received)}</strong>
-            </div>
+            {oldGoldTotal > 0 && (
+              <div className="p-settle-row">
+                <span>Less: Old Gold / Jewellery</span>
+                <strong>{money(oldGoldTotal)}</strong>
+              </div>
+            )}
+            {advanceTotal > 0 && (
+              <div className="p-settle-row">
+                <span>Less: Advance Received</span>
+                <strong>{money(advanceTotal)}</strong>
+              </div>
+            )}
+            {paymentTotal > 0 && (
+              <div className="p-settle-row">
+                <span>Less: Payments Received</span>
+                <strong>{money(paymentTotal)}</strong>
+              </div>
+            )}
+            {creditTotal > 0 && (
+              <div className="p-settle-row">
+                <span>Less: Credit Notes / Sales Returns</span>
+                <strong>{money(creditTotal)}</strong>
+              </div>
+            )}
+            {received > 0 && (
+              <div className="p-settle-row">
+                <span><strong>Total Received / Adjusted</strong></span>
+                <strong>{money(received)}</strong>
+              </div>
+            )}
             <div className="p-settle-divider" />
             <div className="p-balance-box">
               <span>Balance Due</span>
