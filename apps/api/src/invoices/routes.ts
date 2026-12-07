@@ -37,7 +37,7 @@ import { revisionStatement } from "../db/revisions";
 import { readJson, validationBody } from "../http";
 import { applicableRate } from "../rates/routes";
 import { paymentStatusOf } from "@jewellery/shared";
-import { liveCreditTotalOn } from "../creditNotes/money";
+import { liveCreditTotalOn, writtenOffOn } from "../creditNotes/money";
 import { createStockStatements, editStockStatements, releasableItems, resolveStockLinks, stockProblem, stockTriggerRefusal, voidStockStatements, type StockLink } from "./stock";
 
 export const invoiceRoutes = new Hono<AppEnv>();
@@ -296,7 +296,8 @@ async function receivedMap(db: D1Database, ids: string[]): Promise<Map<string, n
       .prepare(
         `SELECT i.id AS invoice_id,
                 COALESCE((SELECT SUM(a.amount_paise) FROM payment_allocations a WHERE a.invoice_id = i.id AND a.reversed_at IS NULL), 0)
-              + COALESCE((SELECT SUM(x.amount_paise) FROM credit_applications x WHERE x.invoice_id = i.id AND x.reversed_at IS NULL), 0) AS n
+              + COALESCE((SELECT SUM(x.amount_paise) FROM credit_applications x WHERE x.invoice_id = i.id AND x.reversed_at IS NULL), 0)
+              + COALESCE((SELECT SUM(w.amount_paise) FROM invoice_writeoffs w WHERE w.invoice_id = i.id AND w.reversed_at IS NULL), 0) AS n
          FROM invoices i WHERE i.id IN (${marks})`,
       )
       .bind(...ids)
@@ -812,6 +813,9 @@ invoiceRoutes.post("/:id/void", async (c) => {
   // Spec 019d R15: a bill with a live credit note cannot be voided (checked first: credit is also "received").
   if ((await liveCreditTotalOn(db, row.id)) > 0) {
     return c.json({ error: "has_credit_notes", message: "This invoice has credit notes against it. Void them first." }, 409);
+  }
+  if ((await writtenOffOn(db, row.id)) > 0) {
+    return c.json({ error: "has_writeoffs", message: "A short payment was written off on this invoice. Reverse the write-off first." }, 409);
   }
   if ((await receivedOf(db, row.id)) > 0) {
     return c.json({ error: "has_payments", message: "This invoice has payments recorded against it. Reverse them first." }, 409);

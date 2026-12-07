@@ -29,7 +29,8 @@ async function salesIn(db: D1Database, from: string, to: string): Promise<SalesR
       .prepare(
         `SELECT i.id, i.invoice_no, i.invoice_date, i.customer_name, i.taxable_paise, i.payable_paise, i.calc_json,
            COALESCE((SELECT SUM(a.amount_paise) FROM payment_allocations a WHERE a.invoice_id = i.id AND a.reversed_at IS NULL), 0)
-         + COALESCE((SELECT SUM(x.amount_paise) FROM credit_applications x WHERE x.invoice_id = i.id AND x.reversed_at IS NULL), 0) AS settled
+         + COALESCE((SELECT SUM(x.amount_paise) FROM credit_applications x WHERE x.invoice_id = i.id AND x.reversed_at IS NULL), 0)
+         + COALESCE((SELECT SUM(w.amount_paise) FROM invoice_writeoffs w WHERE w.invoice_id = i.id AND w.reversed_at IS NULL), 0) AS settled
          FROM invoices i
          WHERE i.rate_status = 'fixed' AND i.voided_at IS NULL AND i.invoice_date BETWEEN ?1 AND ?2
          ORDER BY i.invoice_date, i.invoice_no`,

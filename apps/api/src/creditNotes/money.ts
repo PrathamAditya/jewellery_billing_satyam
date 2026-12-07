@@ -12,12 +12,19 @@ export async function creditAppliedOn(db: D1Database, invoiceId: string): Promis
   return row?.n ?? 0;
 }
 
-/** Live payment allocations plus live credit applications: everything settled on an invoice (spec 015 M4, 019d R16). */
+/** Live write-offs on an invoice: short payments accepted as a loss (migration 0033). They count as settled money. */
+export async function writtenOffOn(db: D1Database, invoiceId: string): Promise<number> {
+  const row = await db.prepare("SELECT COALESCE(SUM(amount_paise), 0) AS n FROM invoice_writeoffs WHERE invoice_id = ?1 AND reversed_at IS NULL").bind(invoiceId).first<{ n: number }>();
+  return row?.n ?? 0;
+}
+
+/** Live payment allocations plus live credit applications plus live write-offs: everything settled on an invoice (spec 015 M4, 019d R16). */
 export async function settledOn(db: D1Database, invoiceId: string): Promise<number> {
   const row = await db
     .prepare(
       `SELECT COALESCE((SELECT SUM(amount_paise) FROM payment_allocations WHERE invoice_id = ?1 AND reversed_at IS NULL), 0)
-            + COALESCE((SELECT SUM(amount_paise) FROM credit_applications WHERE invoice_id = ?1 AND reversed_at IS NULL), 0) AS n`,
+            + COALESCE((SELECT SUM(amount_paise) FROM credit_applications WHERE invoice_id = ?1 AND reversed_at IS NULL), 0)
+            + COALESCE((SELECT SUM(amount_paise) FROM invoice_writeoffs WHERE invoice_id = ?1 AND reversed_at IS NULL), 0) AS n`,
     )
     .bind(invoiceId)
     .first<{ n: number }>();

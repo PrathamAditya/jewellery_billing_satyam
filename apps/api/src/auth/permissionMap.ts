@@ -69,6 +69,8 @@ export const PERMISSION_MAP: Rule[] = [
 
   { method: "GET", path: "/api/invoices/:id/settlement", permission: "invoices.view" },
   { method: "PUT", path: "/api/invoices/:id/settlement", permission: "invoices.edit" },
+  { method: "POST", path: "/api/invoices/:id/writeoffs", permission: "payments.refund" },
+  { method: "POST", path: "/api/invoices/:id/writeoffs/:writeOffId/reverse", permission: "payments.refund" },
   { method: "POST", path: "/api/invoices/:id/advance-allocations", permission: "payments.create" },
   // Spec 019d (credit notes), one permission per route (Q94).
   { method: "GET", path: "/api/credit-notes", permission: "invoices.view" },

@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import type { PaymentKind } from "./payments";
+import type { WriteOffLine } from "./writeoffs";
 
 export const settlementRemarksSchema = z.object({
   remarks: z.string().trim().max(1000, "Remarks are too long (1000 characters at most)").nullable().transform((v) => (v ? v : null)),
@@ -54,4 +55,6 @@ export type SettlementResponse = {
   lines: SettlementLine[];
   /** Spec 019d R17: live credit applications. They are part of `receivedPaise`. */
   creditLines: SettlementCreditLine[];
+  /** Short payments accepted as a loss. They are part of `receivedPaise`. */
+  writeOffLines: WriteOffLine[];
 };
