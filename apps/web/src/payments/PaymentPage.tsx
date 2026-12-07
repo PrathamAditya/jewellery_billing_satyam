@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
-import { CHEQUE_STATUS_LABEL, KIND_LABEL, MODE_LABEL, amountInWords, formatMoney, type PaymentResponse } from "@jewellery/shared";
+import { CHEQUE_STATUS_LABEL, KIND_LABEL, MODE_LABEL, amountInWords, formatMoney, type PaymentResponse, type RefundView } from "@jewellery/shared";
 import { ApiError } from "../api";
 import { useAuth } from "../auth";
 import { navigate } from "../router";
 import { Alert, Field, Modal, btnPrimary, btnSecondary, inputClass, pcOnly } from "../customers/ui";
 import { niceDate } from "../rates/api";
-import { getPayment, moveCheque, reverseAllocation, voidPayment } from "./api";
+import { getPayment, listRefunds, moveCheque, reverseAllocation, reverseRefund, voidPayment } from "./api";
+import RefundDialog from "./RefundDialog";
 
 const when = (iso: string) => new Date(iso).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
 
@@ -20,9 +21,29 @@ export default function PaymentPage({ id }: { id: string }) {
   const [reverseId, setReverseId] = useState<string | null>(null);
   const [reason, setReason] = useState("");
   const [reasonError, setReasonError] = useState<string | null>(null);
+  const [refunds, setRefunds] = useState<RefundView[]>([]);
+  const [refunding, setRefunding] = useState(false);
+  const [reverseRefundId, setReverseRefundId] = useState<string | null>(null);
 
   const load = () => getPayment(id).then(setP).catch((e) => setError(e instanceof ApiError && e.status === 404 ? "Payment not found." : "Could not load payment"));
+  const loadRefunds = () => listRefunds(id).then((r) => setRefunds(r.items)).catch(() => undefined);
   useEffect(() => void load(), [id]);
+  useEffect(() => void loadRefunds(), [id]);
+
+  async function doReverseRefund() {
+    setReasonError(null);
+    if (!reason.trim()) return setReasonError("Please give a reason");
+    try {
+      await reverseRefund(reverseRefundId!, reason.trim());
+      setReverseRefundId(null);
+      setReason("");
+      await load();
+      await loadRefunds();
+      setNotice("Refund reversed. The money is back in this payment.");
+    } catch (e) {
+      setReasonError(e instanceof ApiError ? e.message : "Could not reverse the refund");
+    }
+  }
 
   async function doVoid() {
     setReasonError(null);
@@ -81,6 +102,11 @@ export default function PaymentPage({ id }: { id: string }) {
         {p.kind !== "at_sale" && (
           <div className={`flex gap-2 ${pcOnly}`}>
             <button className={btnSecondary} onClick={() => navigate(`/print/payment/${p.id}`)}>Print receipt</button>
+          </div>
+        )}
+        {!p.voided && can("payments.refund") && p.remainingPaise > 0 && (
+          <div className={`flex gap-2 ${pcOnly}`}>
+            <button className={btnSecondary} onClick={() => setRefunding(true)}>Refund</button>
           </div>
         )}
         {!p.voided && can("payments.void") && (
@@ -199,6 +225,55 @@ export default function PaymentPage({ id }: { id: string }) {
         )}
       </section>
 
+      {refunds.length > 0 && (
+        <section className="flex flex-col gap-2" aria-label="Refunds">
+          <h2 className="font-semibold">Refunds</h2>
+          <div className="bg-white border border-stone-200 rounded-xl overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="bg-stone-100 text-left text-stone-600">
+                <tr><th className="px-3 py-2 font-medium">Refund</th><th className="px-3 py-2 font-medium">Date</th><th className="px-3 py-2 font-medium">Paid back by</th><th className="px-3 py-2 font-medium text-right">Amount</th><th className="px-3 py-2"></th></tr>
+              </thead>
+              <tbody>
+                {refunds.map((r) => (
+                  <tr key={r.id} className="border-t border-stone-100">
+                    <td className="px-3 py-2">{r.refundNo ?? "Refund"}{r.reversed && <span className="ml-2 text-xs text-stone-500 border border-stone-300 rounded px-1">reversed</span>}</td>
+                    <td className="px-3 py-2">{niceDate(r.date)}</td>
+                    <td className="px-3 py-2">{r.mode.replace("_", " ")}{r.reference ? ` · ${r.reference}` : ""}</td>
+                    <td className="px-3 py-2 text-right">{formatMoney(r.amountPaise)}</td>
+                    <td className="px-3 py-2 text-right whitespace-nowrap">
+                      <a className="underline mr-3" href={`#/print/refund/${r.id}`}>Print voucher</a>
+                      {!r.reversed && !p.voided && can("payments.refund") && <button className="underline" onClick={() => { setReverseRefundId(r.id); setReason(""); setReasonError(null); }}>Reverse</button>}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
+      {refunding && (
+        <RefundDialog
+          payment={p}
+          onClose={() => setRefunding(false)}
+          onDone={(updated) => {
+            setRefunding(false);
+            setP(updated);
+            void loadRefunds();
+            setNotice("Refund saved. Print its voucher from the list below.");
+          }}
+        />
+      )}
+      {reverseRefundId && (
+        <Modal title="Reverse this refund?" onClose={() => setReverseRefundId(null)}>
+          <p className="text-sm text-stone-600">The money goes back to this payment, as if it had not been refunded. The refund stays in the records.</p>
+          <Field label="Reason *" error={reasonError ?? undefined}><input className={inputClass} value={reason} onChange={(e) => setReason(e.target.value)} autoFocus /></Field>
+          <div className="flex gap-2 justify-end">
+            <button className={btnSecondary} onClick={() => setReverseRefundId(null)}>Cancel</button>
+            <button className={btnPrimary} onClick={() => void doReverseRefund()}>Reverse</button>
+          </div>
+        </Modal>
+      )}
       {bouncing && (
         <Modal title="Mark this cheque bounced?" onClose={() => setBouncing(null)}>
           <p className="text-sm text-stone-600">

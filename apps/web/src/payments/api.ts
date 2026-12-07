@@ -1,4 +1,4 @@
-import type { ChequePendingResponse, PaymentListResponse, PaymentResponse, PaymentSaveResponse } from "@jewellery/shared";
+import type { ChequePendingResponse, PaymentListResponse, PaymentResponse, PaymentSaveResponse, RefundVoucher, RefundView } from "@jewellery/shared";
 import { api } from "../api";
 
 export const listPayments = (q: string, o: { status?: string; chequeStatus?: string; cursor?: string | null; customerId?: string } = {}) => {
@@ -18,3 +18,8 @@ export const reverseAllocation = (id: string, reason: string) => api<PaymentResp
 export const moveCheque = (id: string, status: "deposited" | "cleared" | "bounced", reason?: string) =>
   api<PaymentResponse>(`/api/payments/${id}/cheque`, { method: "POST", body: { status, reason } });
 export const pendingCheques = () => api<ChequePendingResponse>("/api/payments/cheques/pending");
+export const listRefunds = (paymentId: string) => api<{ items: RefundView[] }>(`/api/payments/${paymentId}/refunds`);
+export const getRefundVoucher = (id: string) => api<RefundVoucher>(`/api/refunds/${id}`);
+export const createRefund = (paymentId: string, body: { id?: string; amountPaise: number; mode: string; reference?: string; date: string; remarks?: string }) =>
+  api<PaymentResponse>(`/api/payments/${paymentId}/refunds`, { method: "POST", body });
+export const reverseRefund = (refundId: string, reason: string) => api<unknown>(`/api/refunds/${refundId}/reverse`, { method: "POST", body: { reason } });
