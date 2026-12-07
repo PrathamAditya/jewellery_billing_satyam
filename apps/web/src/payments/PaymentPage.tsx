@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CHEQUE_STATUS_LABEL, KIND_LABEL, MODE_LABEL, amountInWords, formatMoney, type PaymentResponse, type RefundView } from "@jewellery/shared";
 import { ApiError } from "../api";
 import { useAuth } from "../auth";
@@ -7,6 +7,9 @@ import { Alert, Field, Modal, btnPrimary, btnSecondary, inputClass, pcOnly } fro
 import { niceDate } from "../rates/api";
 import { getPayment, listRefunds, moveCheque, reverseAllocation, reverseRefund, voidPayment } from "./api";
 import RefundDialog from "./RefundDialog";
+import { takeOpenOnLoad } from "../quick/openOnLoad";
+import WhatsAppLink from "../whatsapp/WhatsAppLink";
+import { receiptMessage } from "../whatsapp/links";
 
 const when = (iso: string) => new Date(iso).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
 
@@ -23,12 +26,19 @@ export default function PaymentPage({ id }: { id: string }) {
   const [reasonError, setReasonError] = useState<string | null>(null);
   const [refunds, setRefunds] = useState<RefundView[]>([]);
   const [refunding, setRefunding] = useState(false);
+  const openRefund = useRef(takeOpenOnLoad("refund"));
   const [reverseRefundId, setReverseRefundId] = useState<string | null>(null);
 
   const load = () => getPayment(id).then(setP).catch((e) => setError(e instanceof ApiError && e.status === 404 ? "Payment not found." : "Could not load payment"));
   const loadRefunds = () => listRefunds(id).then((r) => setRefunds(r.items)).catch(() => undefined);
   useEffect(() => void load(), [id]);
   useEffect(() => void loadRefunds(), [id]);
+  useEffect(() => {
+    if (p && openRefund.current) {
+      openRefund.current = false;
+      if (!p.voided && p.remainingPaise > 0 && can("payments.refund")) setRefunding(true);
+    }
+  }, [p]);
 
   async function doReverseRefund() {
     setReasonError(null);
@@ -98,6 +108,14 @@ export default function PaymentPage({ id }: { id: string }) {
           <h1 className="text-2xl font-semibold">{p.receiptNo ?? (p.kind === "old_gold" ? "Old gold used on an invoice" : "Payment at sale")}{p.voided && <span className="ml-3 text-sm text-red-700 border border-red-200 rounded px-1.5 py-0.5 align-middle">voided</span>}</h1>
           <p className="text-stone-500 text-sm">{niceDate(p.receiptDate)} · {p.payer.name} · {KIND_LABEL[p.kind]}</p>
           {p.voided && <p className="text-red-700 text-sm">Voided: {p.voidReason}</p>}
+          {!p.voided && p.receiptNo && (
+            <WhatsAppLink
+              phone={p.payer.mobile}
+              text={receiptMessage({ customerName: p.payer.name, receiptNo: p.receiptNo, amountPaise: p.amountPaise, remainingPaise: p.remainingPaise, shopName: String((p.header as { business?: { legalName?: string } } | null)?.business?.legalName ?? "") })}
+              label="Send receipt on WhatsApp"
+              compact
+            />
+          )}
         </div>
         {p.kind !== "at_sale" && (
           <div className={`flex gap-2 ${pcOnly}`}>

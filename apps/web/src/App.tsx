@@ -9,6 +9,7 @@ import CustomerPage from "./customers/CustomerPage";
 import { EditCustomerPage, NewCustomerPage, PickerDemoPage } from "./customers/pages";
 import CalculatorPage from "./calculator/CalculatorPage";
 import AverageRatePage from "./calculator/AverageRatePage";
+import QuickCreatePage from "./quick/QuickCreatePage";
 import InvoiceList from "./invoice/InvoiceList";
 import InvoicePage from "./invoice/InvoicePage";
 import { EditInvoicePage, NewInvoicePage } from "./invoice/pages";
@@ -137,6 +138,7 @@ function Page({ path, meId }: { path: string; meId: string }) {
   if (parts[0] === "cash-closing") return <CashClosingPage />;
   if (parts[0] === "calculator") return <CalculatorPage />;
   if (parts[0] === "average-rate") return <AverageRatePage />;
+  if (parts[0] === "new" && parts.length === 1) return <QuickCreatePage />;
   if (parts[0] === "picker-demo") return <PickerDemoPage />;
   return <Home />;
 }
@@ -182,6 +184,7 @@ function Shell() {
         <nav className="flex items-center gap-1 sm:gap-2 min-w-0 overflow-x-auto">
           <span className="font-semibold mr-2 max-sm:hidden">Jewellery Billing</span>
           {link("#/", "Home", path === "/")}
+          {(can("invoices.create") || can("payments.create") || can("oldgold.create")) && link("#/new", "+ New", path === "/new")}
           {can("invoices.view") && link("#/invoices", "Invoices", inInvoices)}
           {can("customers.view") && link("#/customers", "Customers", inCustomers)}
           {can("payments.view") && link("#/payments", "Payments", inPayments)}

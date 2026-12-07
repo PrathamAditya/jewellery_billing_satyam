@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import type { InvoiceResult } from "@jewellery/calc";
 import { formatMoney, formatPerGram, formatWeightGrams, type InvoiceHistoryEntry, type InvoiceResponse, type OldGoldResponse, type PaymentResponse } from "@jewellery/shared";
 import { ApiError } from "../api";
@@ -13,8 +13,11 @@ import ReceiveDialog from "../payments/ReceiveDialog";
 import OldGoldAdjustDialog from "../oldgold/OldGoldAdjustDialog";
 import SettlementTab from "../settlement/SettlementTab";
 import CreditNoteDialog from "../creditNotes/CreditNoteDialog";
+import { takeOpenOnLoad } from "../quick/openOnLoad";
 import { formatMoney as fm } from "@jewellery/shared";
 import { useAuth } from "../auth";
+import WhatsAppLink from "../whatsapp/WhatsAppLink";
+import { billMessage } from "../whatsapp/links";
 
 const when = (iso: string) => new Date(iso).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
 const PART_LABEL: Record<string, string> = { date: "Date", customer: "Customer", taxMode: "Tax mode", reverseCharge: "Reverse charge", remarks: "Remarks", lines: "Lines" };
@@ -109,6 +112,13 @@ export default function InvoicePage({ id }: { id: string }) {
   const [receiving, setReceiving] = useState(false);
   const [adjustingOldGold, setAdjustingOldGold] = useState(false);
   const [crediting, setCrediting] = useState(false);
+  const openCreditNote = useRef(takeOpenOnLoad("creditnote"));
+  useEffect(() => {
+    if (inv && openCreditNote.current) {
+      openCreditNote.current = false;
+      if (!inv.voidedAt && inv.rateStatus !== "pending" && can("invoices.edit")) setCrediting(true);
+    }
+  }, [inv]);
   const [settlementTick, setSettlementTick] = useState(0);
   const [actionNotice, setActionNotice] = useState<{ text: string; href?: string; linkLabel?: string; printHref?: string } | null>(null);
   // Default payment timing: "At time of delivery" right after generating a new invoice; "Later payment" when opened later.
@@ -179,6 +189,14 @@ export default function InvoicePage({ id }: { id: string }) {
             {inv.revisionNo > 1 && !inv.isEarlierVersion ? ` · version ${inv.revisionNo}` : ""}
           </p>
           {inv.voidedAt && <p className="text-red-700 text-sm mt-1">Voided: {inv.voidReason}</p>}
+          {!inv.isEarlierVersion && (
+            <WhatsAppLink
+              phone={inv.customerMobile}
+              text={billMessage(inv, String((inv.header as { business?: { legalName?: string } } | null)?.business?.legalName ?? "")) ?? `Namaste ${inv.customerName},`}
+              label="Send bill on WhatsApp"
+              compact
+            />
+          )}
         </div>
         <div className={`flex gap-2 ${pcOnly}`}>
           {can("invoices.print") && (
