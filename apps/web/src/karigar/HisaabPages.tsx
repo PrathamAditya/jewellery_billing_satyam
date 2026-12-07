@@ -383,9 +383,11 @@ function SheetPage({ karigarId, id, edit, revision }: { karigarId: string; id: s
   const [voiding, setVoiding] = useState(false);
   const [reason, setReason] = useState("");
   const [voidError, setVoidError] = useState<string | null>(null);
+  // Reload when the route changes too (after a change is saved the same sheet page opens again, and must show the new version).
   useEffect(() => {
+    setD(null);
     getHisaab(id, revision).then(setD).catch((e) => setError(errorText(e, "Could not load this sheet.")));
-  }, [id, revision]);
+  }, [id, revision, edit]);
   if (error) return <Alert>{error}</Alert>;
   if (!d) return <p className="text-stone-500">Loading...</p>;
   if (edit && !d.voidedAt && !d.isEarlierVersion) return <HisaabForm karigarId={karigarId} karigarName={d.karigarName} initial={d} previousMg={d.previousMg} />;
