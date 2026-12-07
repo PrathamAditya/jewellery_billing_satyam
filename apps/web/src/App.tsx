@@ -38,6 +38,7 @@ import { LocationStockPage, LocationsPage } from "./inventory/LocationPages";
 import { NewPurchasePage, PurchasePage, PurchasesListPage } from "./inventory/PurchasePages";
 import { ReconciliationPage, ReconciliationsPage } from "./inventory/ReconciliationPages";
 import { JobPage, KarigarListPage, KarigarPage, NewJobPage } from "./karigar/KarigarPages";
+import { HisaabRoute } from "./karigar/HisaabPages";
 import ForcePasswordChange from "./ForcePasswordChange";
 import BusinessBanner from "./settings/BusinessBanner";
 import ThemeToggle from "./ThemeToggle";
@@ -128,6 +129,7 @@ function Page({ path, meId }: { path: string; meId: string }) {
   if (parts[0] === "karigar") {
     if (parts[1] === "jobs" && parts[2]?.startsWith("new")) return <NewJobPage />;
     if (parts[1] === "jobs" && parts[2]) return <JobPage id={parts[2]} />;
+    if (parts[1] && parts[2] === "hisaab") return <HisaabRoute karigarId={parts[1]} rest={parts.slice(3)} />;
     if (parts[1]) return <KarigarPage id={parts[1]} />;
     return <KarigarListPage />;
   }

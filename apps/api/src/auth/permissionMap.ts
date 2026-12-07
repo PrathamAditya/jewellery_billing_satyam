@@ -163,6 +163,12 @@ export const PERMISSION_MAP: Rule[] = [
   { method: "POST", path: "/api/karigar/jobs/:id/issues", permission: "karigar.edit" },
   { method: "POST", path: "/api/karigar/jobs/:id/returns", permission: "karigar.edit" },
   { method: "POST", path: "/api/karigar/jobs/:id/close", permission: "karigar.edit" },
+  // Karigar account sheet (hisaab).
+  { method: "GET", path: "/api/karigar/karigars/:id/accounts", permission: "karigar.view" },
+  { method: "POST", path: "/api/karigar/karigars/:id/accounts", permission: "karigar.edit" },
+  { method: "GET", path: "/api/karigar/accounts/:id", permission: "karigar.view" },
+  { method: "PUT", path: "/api/karigar/accounts/:id", permission: "karigar.edit" },
+  { method: "POST", path: "/api/karigar/accounts/:id/void", permission: "karigar.edit" },
 
   { method: "GET", path: "/api/users", permission: "users.manage" },
   { method: "POST", path: "/api/users", permission: "users.manage" },

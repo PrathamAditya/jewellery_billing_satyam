@@ -8,6 +8,7 @@ import { applyTheme } from "../theme";
 import { InvoiceSheets } from "./InvoicePrint";
 import { OldGoldSheets, PaymentReceipt, ReceiptSheet, RefundVoucherSheet } from "./ReceiptPrint";
 import { CreditNoteSheet } from "./CreditNotePrint";
+import { HisaabPrintPage } from "./HisaabPrint";
 import type { Header } from "./common";
 import "./fonts";
 
@@ -35,6 +36,7 @@ export function PrintRoute({ path }: { path: string }) {
   if (kind === "old-gold" && id) return <OldGoldPrintPage id={id} />;
   if (kind === "credit-note" && id) return <CreditNotePrintPage id={id} />;
   if (kind === "refund" && id) return <RefundPrintPage id={id} />;
+  if (kind === "karigar-hisaab" && id) return <HisaabPrintPage id={id} />;
   return <Message text="Nothing to print here." backTo="/" />;
 }
 

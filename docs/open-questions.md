@@ -370,3 +370,9 @@ These came with the 15 points in `docs/feedback-round-2.md`. Each was built with
 - **Q215. Old gold receipt (point 2).** `DEFAULT: a PAY- payment receipt only when old gold is kept as an advance (a split with an advance part is numbered too). Old gold used on an invoice has no payment receipt; its OGP- receipt is the document.` Receipts saved before this change keep their PAY- numbers.
 - **Q216. Several modes (point 3).** `DEFAULT: up to 6 modes on one receipt, one PAY- number, one A5 receipt with a line per mode; a bounced cheque voids only its own mode.` Is 6 enough?
 - **Q217. Old gold rows (point 12).** `DEFAULT: up to 50 rows, the same as a bill. More than about 4 rows continue on a second A5 block ("Sheet 1 of 2").` Is 50 enough?
+
+## AC. Karigar hisaab (Satyam's message of 5 December 2026), default used until you answer
+
+- **Q250. Satyam's worked example does not follow his written rules.** `DEFAULT: the written rules are built. F is 1% of E, E = B - (given weight kept apart).` With his inputs (A 100.00, the 20.00 entry kept apart, B 35.00, C 45.00, D 1.00, H 3.20) the written rules give E = 15.00, F = 0.15, G = 18.85, I = 22.05. His example shows E = 19.00 (35 - 20 is 15), F = 1.90 (1% of 19 is 0.19; 1.90 is 10% of 19) and so G = 17.10, I = 20.30. Which is right? If he meant his shown figures, the sheet already has "Type F by hand"; the percentage box is also editable, so nothing has to be rebuilt either way.
+- **Q251. Who owes whom (I).** `DEFAULT: a positive I means the karigar owes the shop metal (green), a negative I means the shop owes the karigar (red); the screen says so in words.` Is that the right way round?
+- **Q252. Previous account H.** `DEFAULT: filled in from the I of this karigar's latest sheet that is not void (0 for the first sheet), and always editable.` Should H come from somewhere else, for example the metal balance of the job module?
