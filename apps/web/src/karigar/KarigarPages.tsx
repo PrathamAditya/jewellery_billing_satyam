@@ -245,6 +245,15 @@ export function KarigarPage({ id }: { id: string }) {
         )}
       </div>
 
+      <nav className="flex gap-1 border-b border-stone-200" aria-label="Karigar sections">
+        <a href={`#/karigar/${k.id}`} className="px-3 py-2 text-sm border-b-2 border-stone-900 font-medium">
+          Jobs and balance
+        </a>
+        <a href={`#/karigar/${k.id}/hisaab`} className="px-3 py-2 text-sm border-b-2 border-transparent text-stone-500">
+          Hisaab
+        </a>
+      </nav>
+
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="bg-white border border-stone-200 rounded-xl p-4">
           <h2 className="font-semibold mb-2">Metal with the karigar</h2>
