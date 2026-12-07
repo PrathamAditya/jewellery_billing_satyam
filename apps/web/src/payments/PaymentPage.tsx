@@ -77,7 +77,7 @@ export default function PaymentPage({ id }: { id: string }) {
       <div className="flex items-start justify-between gap-2 flex-wrap">
         <div>
           <h1 className="text-2xl font-semibold">{p.receiptNo ?? (p.kind === "old_gold" ? "Old gold used on an invoice" : "Payment at sale")}{p.voided && <span className="ml-3 text-sm text-red-700 border border-red-200 rounded px-1.5 py-0.5 align-middle">voided</span>}</h1>
-          <p className="text-stone-500 text-sm">{niceDate(p.receiptDate)} · {p.payer.name} · {KIND_LABEL[p.kind]}</p>
+          <p className="text-stone-500 text-sm">{niceDate(p.receiptDate)} · {p.payer.name} · {KIND_LABEL[p.kind]}{p.orderNo ? ` · Order ${p.orderNo}` : ""}</p>
           {p.voided && <p className="text-red-700 text-sm">Voided: {p.voidReason}</p>}
         </div>
         {p.kind !== "at_sale" && (
