@@ -166,6 +166,7 @@ const NUMBERED = [
   { series: "CN", sql: "SELECT id, cn_no AS number, fy, serial FROM credit_notes", kind: "credit_note", link: null },
   { series: "PUR", sql: "SELECT id, purchase_no AS number, fy, serial FROM purchases", kind: "purchase", link: null },
   { series: "JOB", sql: "SELECT id, job_no AS number, fy, serial FROM karigar_jobs", kind: "karigar_job", link: null },
+  { series: "RFD", sql: "SELECT id, refund_no AS number, fy, serial FROM payment_refunds WHERE refund_no IS NOT NULL", kind: "refund", link: null },
 ];
 async function numberSeries(db: D1Database): Promise<Problem[]> {
   const counters = new Map<string, number>();

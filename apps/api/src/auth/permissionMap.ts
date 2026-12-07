@@ -59,6 +59,8 @@ export const PERMISSION_MAP: Rule[] = [
   { method: "POST", path: "/api/orders/:id/close", permission: "advances.create" },
   { method: "POST", path: "/api/orders/:id/cancel", permission: "advances.cancel" },
   { method: "POST", path: "/api/payments/:id/refunds", permission: "payments.refund" },
+  { method: "GET", path: "/api/payments/:id/refunds", permission: "payments.view" },
+  { method: "GET", path: "/api/refunds/:id", permission: "payments.view" },
   { method: "POST", path: "/api/refunds/:id/reverse", permission: "payments.refund" },
   { method: "GET", path: "/api/customers/:id/advances", permission: "advances.view" },
 
