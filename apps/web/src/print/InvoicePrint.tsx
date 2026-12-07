@@ -369,13 +369,14 @@ function SettlementPage({
   const advanceTotal = advanceLines.reduce((s, l) => s + l.amountPaise, 0);
   const paymentTotal = paymentLines.reduce((s, l) => s + l.amountPaise, 0);
   const creditTotal = creditLines.reduce((s, c) => s + c.amountPaise, 0);
-  const received = settlement?.receivedPaise ?? oldGoldTotal + advanceTotal + paymentTotal + creditTotal;
+  const writeOffTotal = (settlement?.writeOffLines ?? []).reduce((s, w) => s + w.amountPaise, 0);
+  const received = settlement?.receivedPaise ?? oldGoldTotal + advanceTotal + paymentTotal + creditTotal + writeOffTotal;
 
   const oldGoldRefs = [...new Set(oldGoldLines.map((l) => l.reference).filter((r) => r && r !== "-"))].join(", ");
   const orderRefs = [...new Set(lines.map((l) => l.orderNo).filter((r): r is string => Boolean(r)))].join(", ");
   const advanceRefs = [...new Set(advanceLines.map((l) => l.receiptNo ?? l.reference).filter((r) => r && r !== "-"))].join(", ");
   const paymentRefs = [...new Set(paymentLines.map((l) => l.receiptNo ?? l.reference).filter((r) => r && r !== "-"))].join(", ");
-  const hasAnySettlement = lines.length > 0 || creditLines.length > 0;
+  const hasAnySettlement = lines.length > 0 || creditLines.length > 0 || writeOffTotal > 0;
   const refBoxes = [
     { label: "Old Gold Receipt", value: oldGoldRefs },
     { label: "Order / Job Reference", value: orderRefs },
@@ -581,6 +582,12 @@ function SettlementPage({
               <div className="p-settle-row">
                 <span>Less: Credit Notes / Sales Returns</span>
                 <strong>{money(creditTotal)}</strong>
+              </div>
+            )}
+            {writeOffTotal > 0 && (
+              <div className="p-settle-row">
+                <span>Less: Short Payment Written Off</span>
+                <strong>{money(writeOffTotal)}</strong>
               </div>
             )}
             {received > 0 && (

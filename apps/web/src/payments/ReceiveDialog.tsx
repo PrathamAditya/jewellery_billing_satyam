@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
-import { MAX_MODES_PER_RECEIPT, MODE_LABEL, formatMoney, newId, parseRateInput, type CustomerResponse, type InvoiceSummary, type PaymentResponse } from "@jewellery/shared";
+import { MAX_MODES_PER_RECEIPT, MAX_WRITE_OFF_PAISE, MODE_LABEL, formatMoney, newId, parseRateInput, type CustomerResponse, type InvoiceSummary, type PaymentResponse } from "@jewellery/shared";
 import { ApiError } from "../api";
+import { useAuth } from "../auth";
+import { writeOffBalance } from "../settlement/api";
 import CustomerPicker from "../customers/CustomerPicker";
 import { Alert, Field, Modal, btnPrimary, btnSecondary, inputClass } from "../customers/ui";
 import { getApplicable } from "../rates/api";
@@ -45,6 +47,10 @@ export default function ReceiveDialog({ customer: fixed, invoice, order, default
   const [extras, setExtras] = useState<ExtraLine[]>([]);
   const [money, setMoney] = useState<{ outstandingPaise: number; advanceHeldPaise: number } | null>(null);
   const [currentDuePaise, setCurrentDuePaise] = useState<number>(invoice?.balanceDuePaise ?? 0);
+  const { can } = useAuth();
+  // Feedback 5 Dec 2026: the customer pays a little less than the bill; the shop accepts the difference as a loss.
+  const [writeOffRest, setWriteOffRest] = useState(false);
+  const [writeOffId] = useState(() => newId());
   useEffect(() => {
     if (invoice) setCurrentDuePaise(invoice.balanceDuePaise);
   }, [invoice?.id, invoice?.balanceDuePaise]);
@@ -120,6 +126,9 @@ export default function ReceiveDialog({ customer: fixed, invoice, order, default
     return { rows, leftover: left };
   }, [invoice, purpose, amountPaise, open, manual, manualAmounts]);
 
+  const shortBy =
+    invoice && (purpose === "against_invoices" || purpose === "at_sale") && amountPaise !== null && amountPaise > 0 && amountPaise < currentDuePaise ? currentDuePaise - amountPaise : 0;
+  const canWriteOff = shortBy > 0 && shortBy <= MAX_WRITE_OFF_PAISE && can("payments.refund");
   // The cash limit is about all the cash on this receipt.
   const cashPaise = (mode === "cash" ? (firstPaise ?? 0) : 0) + extras.reduce((n, x, i) => n + (x.mode === "cash" ? (extraPaise[i] ?? 0) : 0), 0);
   const cashWarning = limit !== null && cashPaise > 0 && cashPaise >= limit;
@@ -172,12 +181,22 @@ export default function ReceiveDialog({ customer: fixed, invoice, order, default
     setBusy(true);
     try {
       const res = await createPayment(body);
+      if (invoice && writeOffRest && canWriteOff) {
+        // Payment first, then the write-off of what is still due. If this fails the payment stays saved; pressing Save again
+        // repeats the same payment id (no second payment) and tries the write-off again.
+        try {
+          await writeOffBalance(invoice.id, { id: writeOffId, amountPaise: shortBy, reason: "Short payment accepted" });
+        } catch (e) {
+          setError(`The payment is saved, but the write-off failed: ${e instanceof ApiError ? e.message : "try again"}. Press Save again to retry it.`);
+          return;
+        }
+      }
       const dup = res.warnings.find((w) => w.code === "duplicate_cheque_number");
       if (andAnother) {
         const appliedHere = invoice
           ? res.payment.allocations.filter((a) => !a.reversed && a.invoiceId === invoice.id).reduce((s, a) => s + a.amountPaise, 0)
           : 0;
-        const nextDue = invoice ? Math.max(0, currentDuePaise - appliedHere) : currentDuePaise;
+        const nextDue = invoice ? (writeOffRest && canWriteOff ? 0 : Math.max(0, currentDuePaise - appliedHere)) : currentDuePaise;
         if (invoice) setCurrentDuePaise(nextDue);
         refreshCustomerMoney(customerId);
         setAmountText("");
@@ -393,6 +412,14 @@ export default function ReceiveDialog({ customer: fixed, invoice, order, default
           </div>
         )}
 
+        {canWriteOff && (
+          <label className="flex items-start gap-2 text-sm bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+            <input type="checkbox" className="mt-1" checked={writeOffRest} onChange={(e) => setWriteOffRest(e.target.checked)} aria-label="Write off the rest as a loss" />
+            <span>
+              Customer pays {formatMoney(amountPaise ?? 0)} of {formatMoney(currentDuePaise)}. Write off the remaining <strong>{formatMoney(shortBy)}</strong> as a loss, so the balance due becomes nil.
+            </span>
+          </label>
+        )}
         {cashWarning && (
           <Alert kind="info">
             <p>Cash of {formatMoney(cashPaise)} is at or above the cash limit of {formatMoney(limit!)}. You can still save it.</p>

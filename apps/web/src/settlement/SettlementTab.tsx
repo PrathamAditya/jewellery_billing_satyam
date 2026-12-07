@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { MODE_LABEL, formatMoney, parseRateInput, type CustomerResponse, type OldGoldResponse, type PaymentKind, type PaymentResponse, type SettlementLine, type SettlementResponse } from "@jewellery/shared";
+import { MAX_WRITE_OFF_PAISE, MODE_LABEL, formatMoney, newId, paiseToRupeeText, parseRateInput, parseRupeesToPaise, type CustomerResponse, type OldGoldResponse, type PaymentKind, type PaymentResponse, type SettlementLine, type SettlementResponse } from "@jewellery/shared";
 import CustomerPicker from "../customers/CustomerPicker";
 import { ApiError } from "../api";
 import { useAuth } from "../auth";
@@ -9,7 +9,7 @@ import { niceDate } from "../rates/api";
 import OldGoldAdjustDialog from "../oldgold/OldGoldAdjustDialog";
 import ReceiveDialog from "../payments/ReceiveDialog";
 import { reverseAllocation } from "../payments/api";
-import { customerAdvanceList, getSettlement, saveSettlementRemarks, useAdvances } from "./api";
+import { customerAdvanceList, getSettlement, reverseWriteOff, saveSettlementRemarks, useAdvances, writeOffBalance } from "./api";
 
 function kindOf(l: SettlementLine): PaymentKind {
   if (l.kind) return l.kind;
@@ -41,6 +41,12 @@ export default function SettlementTab({
   const [using, setUsing] = useState(false);
   const [reverseId, setReverseId] = useState<string | null>(null);
   const [reason, setReason] = useState("");
+  const [writingOff, setWritingOff] = useState(false);
+  const [writeOffText, setWriteOffText] = useState("");
+  const [writeOffReason, setWriteOffReason] = useState("");
+  const [writeOffError, setWriteOffError] = useState<string | null>(null);
+  const [writeOffId, setWriteOffId] = useState(() => newId());
+  const [reverseWriteOffId, setReverseWriteOffId] = useState<string | null>(null);
 
   useEffect(() => {
     try {
@@ -64,6 +70,36 @@ export default function SettlementTab({
       setNotice("Remarks saved.");
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "Could not save the remarks");
+    }
+  }
+
+  async function doWriteOff() {
+    setWriteOffError(null);
+    const amount = parseRupeesToPaise(writeOffText, "amount");
+    if (!amount.ok) return setWriteOffError(amount.message);
+    try {
+      await writeOffBalance(invoice.id, { id: writeOffId, amountPaise: amount.value, reason: writeOffReason.trim() || null });
+      setWritingOff(false);
+      setWriteOffId(newId());
+      await load();
+      onChanged?.();
+      setNotice("Written off. The balance due is updated.");
+    } catch (e) {
+      setWriteOffError(e instanceof ApiError ? e.message : "Could not write off");
+    }
+  }
+
+  async function doReverseWriteOff() {
+    if (reason.trim().length < 3) return setError("Please give a reason");
+    try {
+      await reverseWriteOff(invoice.id, reverseWriteOffId!, reason.trim());
+      setReverseWriteOffId(null);
+      setReason("");
+      await load();
+      onChanged?.();
+      setNotice("Write-off reversed. The amount is due again.");
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "Could not reverse");
     }
   }
 
@@ -172,9 +208,26 @@ export default function SettlementTab({
         {renderTable("Payment", "No payment received yet.", paymentLines)}
       </section>
 
+      {s.writeOffLines.length > 0 && (
+        <section className="flex flex-col gap-2" aria-label="Written off">
+          <h3 className="font-semibold">Written off as loss</h3>
+          <div className="bg-white border border-stone-200 rounded-xl divide-y divide-stone-100">
+            {s.writeOffLines.map((w) => (
+              <div key={w.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 text-sm">
+                <span>{niceDate(w.date)}{w.reason ? `, ${w.reason}` : ""}</span>
+                <span className="flex items-center gap-3">
+                  <strong>{formatMoney(w.amountPaise)}</strong>
+                  {can("payments.refund") && !voided && <button className="underline text-stone-600" onClick={() => { setReason(""); setReverseWriteOffId(w.id); }}>Reverse</button>}
+                </span>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
       <dl className="bg-white border border-stone-200 rounded-xl px-4 py-2 grid sm:grid-cols-3 gap-x-6">
         <div className="py-1.5"><dt className="text-sm text-stone-500">Invoice value</dt><dd>{formatMoney(s.payablePaise)}</dd></div>
-        <div className="py-1.5"><dt className="text-sm text-stone-500">Less: received</dt><dd>{formatMoney(s.receivedPaise)}</dd></div>
+        <div className="py-1.5"><dt className="text-sm text-stone-500">Less: received{s.writeOffLines.length > 0 ? " and written off" : ""}</dt><dd>{formatMoney(s.receivedPaise)}</dd></div>
         <div className="py-1.5"><dt className="text-sm text-stone-500">Balance due</dt><dd className="font-semibold text-base">{formatMoney(s.balanceDuePaise)}</dd></div>
       </dl>
       {s.advanceReference && <p className="text-sm"><span className="text-stone-500">Advance reference:</span> {s.advanceReference}</p>}
@@ -190,6 +243,9 @@ export default function SettlementTab({
         <div className="flex gap-2 flex-wrap">
           {can("payments.create") && s.balanceDuePaise > 0 && <button className={btnPrimary} onClick={() => setReceiving(true)}>Receive payment</button>}
           {can("payments.create") && s.balanceDuePaise > 0 && s.invoice.customerId && <button className={btnSecondary} onClick={() => setUsing(true)}>Use an advance</button>}
+          {can("payments.refund") && s.balanceDuePaise > 0 && s.balanceDuePaise <= MAX_WRITE_OFF_PAISE && (
+            <button className={btnSecondary} onClick={() => { setWriteOffText(paiseToRupeeText(s.balanceDuePaise)); setWriteOffReason(""); setWritingOff(true); }}>Write off balance</button>
+          )}
           {can("oldgold.create") && s.balanceDuePaise > 0 && s.invoice.customerId && (
             <button className={btnSecondary} onClick={() => setAdjustingOldGold(true)}>Adjust old gold</button>
           )}
@@ -237,6 +293,27 @@ export default function SettlementTab({
       )}
       {using && s.invoice.customerId && (
         <UseAdvanceDialog invoiceId={invoice.id} invoiceNo={invoice.invoiceNo} customerId={s.invoice.customerId} balanceDuePaise={s.balanceDuePaise} onClose={() => setUsing(false)} onDone={() => { setUsing(false); setNoticeLink(null); void load().then(() => setNotice("Advance applied to the invoice.")); onChanged?.(); }} />
+      )}
+      {writingOff && (
+        <Modal title="Write off a short payment" onClose={() => setWritingOff(false)}>
+          <p className="text-sm text-stone-600">
+            Balance due is {formatMoney(s.balanceDuePaise)}. The amount you write off is counted as the shop's loss and the balance due goes down by it. For a bigger reduction (more than {formatMoney(MAX_WRITE_OFF_PAISE)}) issue a credit note instead.
+          </p>
+          <Field label="Amount to write off (₹) *"><input className={inputClass} value={writeOffText} onChange={(e) => setWriteOffText(e.target.value)} inputMode="decimal" aria-label="Write-off amount" autoFocus /></Field>
+          <Field label="Reason"><input className={inputClass} value={writeOffReason} onChange={(e) => setWriteOffReason(e.target.value)} maxLength={200} aria-label="Write-off reason" placeholder="Customer paid 98,000" /></Field>
+          {writeOffError && <Alert>{writeOffError}</Alert>}
+          <div className="flex gap-2 justify-end">
+            <button className={btnSecondary} onClick={() => setWritingOff(false)}>Cancel</button>
+            <button className={btnPrimary} onClick={() => void doWriteOff()}>Write off</button>
+          </div>
+        </Modal>
+      )}
+      {reverseWriteOffId && (
+        <Modal title="Reverse this write-off?" onClose={() => setReverseWriteOffId(null)}>
+          <p className="text-sm text-stone-600">The amount becomes due on the invoice again.</p>
+          <Field label="Reason *"><input className={inputClass} value={reason} onChange={(e) => setReason(e.target.value)} autoFocus /></Field>
+          <div className="flex gap-2 justify-end"><button className={btnSecondary} onClick={() => setReverseWriteOffId(null)}>Cancel</button><button className={btnPrimary} onClick={() => void doReverseWriteOff()}>Reverse</button></div>
+        </Modal>
       )}
       {reverseId && (
         <Modal title="Reverse this line?" onClose={() => setReverseId(null)}>
