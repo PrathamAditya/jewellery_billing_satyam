@@ -64,3 +64,4 @@ export * from "./dashboard";
 export * from "./reports";
 export * from "./audit";
 export * from "./cashClosing";
+export * from "./karigarAccount";
