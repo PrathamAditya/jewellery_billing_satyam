@@ -282,6 +282,8 @@ const canonical = (b: PaymentRequest) =>
     purpose: b.purpose,
     oldReference: b.oldReference ?? null,
     orderId: b.orderId ?? null,
+    // Added only when true, so an ordinary receipt is stored exactly as before.
+    ...(b.noOrder ? { noOrder: true } : {}),
     invoiceId: b.invoiceId ?? null,
     allocation: b.allocation,
     remarks: b.remarks ?? null,
@@ -447,6 +449,10 @@ paymentRoutes.post("/", async (c) => {
   if (!planned.ok) return c.json(planned.body, planned.status);
   const pl = planned.plan;
 
+  // Spec 016b R5: an advance with no order of its own opens a new order in the same atomic batch, so a failed save uses no number.
+  const autoOrderId = b.purpose === "advance" && !pl.orderId && !b.noOrder && pl.customerId ? newId() : null;
+  if (autoOrderId) pl.orderId = autoOrderId;
+
   const allocated = pl.allocations.reduce((s, a) => s + a.amountPaise, 0);
   // Spec 016 R3: opening advances from old booklets are not new receipts, so they get no PAY- number.
   const numbered = pl.kind !== "at_sale" && pl.kind !== "opening_advance";
@@ -493,6 +499,20 @@ paymentRoutes.post("/", async (c) => {
 
   const now = new Date().toISOString();
   const statements = [];
+  if (autoOrderId) {
+    const orderFy = financialYearOf(today);
+    statements.push(
+      db.prepare(`INSERT INTO number_series (series, fy, last_no) VALUES ('ORD', ?1, 1) ON CONFLICT (series, fy) DO UPDATE SET last_no = last_no + 1`).bind(orderFy),
+      db
+        .prepare(
+          `INSERT INTO orders (id, created_at, created_by, updated_at, updated_by, order_no, fy, serial, customer_id, description, expected_date, status, remarks, header_json)
+           VALUES (?1, ?2, ?3, ?2, ?3, ${printedNumberSql("(SELECT last_no FROM number_series WHERE series = 'ORD' AND fy = ?4)", ["?7", "?8", "?9"])}, ?4,
+                   (SELECT last_no FROM number_series WHERE series = 'ORD' AND fy = ?4), ?5, 'Advance', NULL, 'open', NULL, ?6)`,
+        )
+        .bind(autoOrderId, now, user.id, orderFy, pl.customerId, JSON.stringify({ business: settings.business, bank: settings.bank, texts: settings.texts, numbering: settings.numbering, print: settings.print, logo: settings.logo }), ...printedNumberValues(settings.numbering, "ORD", orderFy)),
+      auditStatement(db, { actor: user.id, action: "order_create", entity: "order", entityId: autoOrderId, detail: { customerId: pl.customerId, automatic: true, receiptOf: id } }),
+    );
+  }
   if (numbered) {
     statements.push(
       db.prepare(`INSERT INTO number_series (series, fy, last_no) VALUES ('PAY', ?1, 1) ON CONFLICT (series, fy) DO UPDATE SET last_no = last_no + 1`).bind(fy),
@@ -559,6 +579,8 @@ paymentRoutes.post("/", async (c) => {
       }),
     );
   });
+  // The automatic order is named after the receipt it was opened for. The receipt number exists only after the numbering statement above.
+  if (autoOrderId) statements.push(db.prepare("UPDATE orders SET description = 'Advance ' || COALESCE((SELECT receipt_no FROM payments WHERE id = ?1), '') WHERE id = ?2").bind(id, autoOrderId));
 
   try {
     await db.batch(statements);

@@ -25,6 +25,7 @@ import { purchaseRoutes } from "./inventory/purchases";
 import { integrityRoutes } from "./integrity/routes";
 import { reconciliationRoutes } from "./inventory/reconciliation";
 import { karigarRoutes } from "./karigar/routes";
+import { orderItemRoutes } from "./orders/items";
 
 /** `now` is injectable so tests can move the clock (sessions expire, rate limits reset). */
 export function createApp(opts: { now?: () => Date } = {}) {
@@ -64,6 +65,8 @@ export function createApp(opts: { now?: () => Date } = {}) {
   app.route("/api/roles", roleRoutes);
   app.route("/api/payments", paymentRoutes);
   app.route("/api/allocations", allocationRoutes);
+  // Item and reminder routes first, so "/api/orders/reminders" is not read as an order id.
+  app.route("/api/orders", orderItemRoutes);
   app.route("/api/orders", orderRoutes);
   app.route("/api/refunds", refundRoutes);
   app.route("/api/old-gold", oldGoldRoutes);

@@ -55,7 +55,15 @@ export const PERMISSION_MAP: Rule[] = [
 
   { method: "GET", path: "/api/orders", permission: "advances.view" },
   { method: "POST", path: "/api/orders", permission: "advances.create" },
+  { method: "GET", path: "/api/orders/reminders", permission: "advances.view" },
   { method: "GET", path: "/api/orders/:id", permission: "advances.view" },
+  // Spec 016b: items, rate lock, final bill and the delivery date. The final bill also needs invoices.create (checked in the handler).
+  { method: "PATCH", path: "/api/orders/:id", permission: "advances.create" },
+  { method: "POST", path: "/api/orders/:id/items", permission: "advances.create" },
+  { method: "PATCH", path: "/api/orders/:id/items/:itemId", permission: "advances.create" },
+  { method: "POST", path: "/api/orders/:id/items/:itemId/remove", permission: "advances.create" },
+  { method: "POST", path: "/api/orders/:id/lock-rates", permission: "advances.create" },
+  { method: "POST", path: "/api/orders/:id/final-bill", permission: "advances.create" },
   { method: "POST", path: "/api/orders/:id/close", permission: "advances.create" },
   { method: "POST", path: "/api/orders/:id/cancel", permission: "advances.cancel" },
   { method: "POST", path: "/api/payments/:id/refunds", permission: "payments.refund" },
