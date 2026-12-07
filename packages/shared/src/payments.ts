@@ -69,6 +69,11 @@ export const paymentRequestSchema = z.object({
     .optional()
     .default("auto"),
   orderId: z.string().uuid().nullable().optional(),
+  /**
+   * Spec 016b R5: an advance with no `orderId` gets a new order automatically (ORD number, like customer numbers).
+   * `noOrder: true` keeps it a general advance with no order.
+   */
+  noOrder: z.boolean().optional(),
   remarks: z.string().trim().max(500, "Remarks are too long (500 characters at most)").optional().nullable().transform((v) => (v ? v : null)),
   /** Spec 019b C8: cheque details, used when mode is `cheque` (all optional). */
   chequeBank: z.string().trim().max(100, "Bank name is too long (100 characters at most)").optional().nullable().transform((v) => (v ? v : null)),

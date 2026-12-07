@@ -26,6 +26,7 @@ No code is written for a feature before its spec is Approved. All Wave 1 specs w
 | 012c | Discounts, stones and diamonds | Built 2026-11-02, owner review pending |
 | 015 | Payments and receipts (the money model) | Built, owner review pending |
 | 016 | Orders and advances | Built, owner review pending |
+| 016b | Order items, rate lock, one-click final bill, automatic order on an advance, delivery reminders | Built on branch `satyam-orders` (7 Dec 2026), owner review pending |
 | 018 | Old gold purchase | Built, owner review pending |
 | 017 | Settlement | Built, owner review pending |
 | 019 | Customer ledger and opening balances | Built, owner review pending |

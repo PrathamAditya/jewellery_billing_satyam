@@ -1,6 +1,7 @@
 # 016: Orders and advances
 
 Status: Built 2026-11-02 (orders, advances, opening advances, refunds, cancel, API, screens, tests). Owner review pending.
+Update 7 Dec 2026 (showroom message of 5 Dec): order items, final bill, delivery reminders and the automatic order on an advance are in spec 016b. R2 changes: an advance with no order now opens one (016b R5); `noOrder: true` keeps a general advance. R5 changes: an invoice is linked to an order by the final bill (016b R8); `invoices.order_id` is set there.
 Depends on: 015
 Open questions used with defaults: Q76 (order references)
 

@@ -383,3 +383,14 @@ These came with the 15 points in `docs/feedback-round-2.md`. Each was built with
 - **Q261. Reverse calculation by item.** `DEFAULT: with more than one line the amount typed is the final amount of the chosen item alone (its own GST and rounding), so the other lines cannot disturb the answer. "Whole bill" is still there as a choice.` Is "item alone" what was meant? Bill-level discounts are not part of the item-wise answer.
 - **Q262. Refund numbers.** `DEFAULT: every refund gets a number from a new series RFD (RFD-0001, restarting each 1 April) and a printed A5 voucher. Refunds made before this change have no number.` Is a separate series wanted, or should the voucher carry the payment's PAY- number only?
 - **Q263. Average rate.** `DEFAULT: each lot's weight is amount / rate rounded to 0.01 g, as in the paper example (total 28.33 g, average ₹5,047.65 per gram, ₹50,476.50 per 10 g, which is the per-gram figure times 10). A tick box gives exact weights to the milligram.` Is rounding each lot to 0.01 g right?
+
+## AC. Orders (spec 016b, showroom message of 5 December 2026), default used until you answer
+
+- **Q230. Rate lock model.** `DEFAULT: each item has its own gold rate, typed on the item or filled from the day's saved rate for its metal ("Fix rate from today's rates"). No order-wide rate.` Should one rate cover the whole order (for example "gold fixed at 12,350 for this bridal set"), or per item as now?
+- **Q231. Item amount.** `DEFAULT: an item's amount is a bill of that one item (gold plus polish plus labour, GST 3% or 5%, rounded to the rupee). The order shows the exact total of all items as one bill, which can differ from the sum of the item amounts by a few rupees because a bill rounds once.` Which figure does the showroom quote to the customer?
+- **Q232. Tax on the final bill.** `DEFAULT: the final bill is same-state (CGST and SGST) because a customer's state is not stored; the bill can be edited.` Should the customer record keep a state so the bill picks CGST and SGST or IGST by itself?
+- **Q233. Stones.** `DEFAULT: order items are weight-priced (gold plus labour). A stone amount or a typed combined total is added by editing the bill after "Make final bill".` Should order items carry a stone amount too?
+- **Q234. Who is reminded.** `DEFAULT: open orders with a delivery date within 7 days (or overdue) and an item not ready, a hallmark pending or extra work not done are listed on Home, the Orders list and a badge; everyone who can see orders sees them. Nothing is sent by the software.` Should the owner also get a WhatsApp or SMS when the 7th day comes, and is 7 days right for every order?
+- **Q235. Order with no date.** `DEFAULT: an order with no delivery date is never in the reminders.` Should the order form ask for the date?
+- **Q236. Old advances.** `DEFAULT: advances already taken before this change keep no order; only new advances open one.` Should earlier order-less advances be given orders?
+

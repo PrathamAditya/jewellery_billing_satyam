@@ -21,6 +21,7 @@ import { printedNumberSql, printedNumberValues } from "../db/numbering";
 import { readJson, validationBody } from "../http";
 import { refundedOf } from "../payments/routes";
 import { settingsSnapshot } from "../settings/routes";
+import { orderItemsSummary } from "./itemsView";
 
 export const orderRoutes = new Hono<AppEnv>();
 export const refundRoutes = new Hono<AppEnv>();
@@ -71,7 +72,7 @@ async function advancesOfOrder(db: D1Database, orderId: string): Promise<Advance
 }
 
 async function orderView(db: D1Database, o: DbOrder): Promise<OrderResponse> {
-  const cust = await db.prepare("SELECT name FROM customers WHERE id = ?1").bind(o.customer_id).first<{ name: string }>();
+  const cust = await db.prepare("SELECT name, mobile FROM customers WHERE id = ?1").bind(o.customer_id).first<{ name: string; mobile: string | null }>();
   const advances = await advancesOfOrder(db, o.id);
   const refunds = (
     await db
@@ -98,6 +99,7 @@ async function orderView(db: D1Database, o: DbOrder): Promise<OrderResponse> {
     orderNo: o.order_no,
     customerId: o.customer_id,
     customerName: cust?.name ?? "",
+    customerMobile: cust?.mobile ?? null,
     description: o.description,
     expectedDate: o.expected_date,
     status: o.status,
@@ -109,7 +111,14 @@ async function orderView(db: D1Database, o: DbOrder): Promise<OrderResponse> {
     advances: advances.map((a) => ({ id: a.id, receiptNo: a.receipt_no, receiptDate: a.receipt_date, amountPaise: a.amount_paise, remainingPaise: a.voided_at ? 0 : a.remaining_paise, kind: a.kind })),
     refunds: refunds.map((r) => ({ id: r.id, paymentId: r.payment_id, receiptNo: r.receipt_no, amountPaise: r.amount_paise, mode: r.mode, refundDate: r.refund_date, reversed: r.reversed_at !== null })),
     history: history.map((h) => ({ at: h.at, by: h.actor, action: h.action.replace(/_/g, " ") })),
+    ...(await orderItemsSummary(db, { id: o.id, status: o.status })),
   };
+}
+
+/** The order page's data for one order id, or null when there is no such order. Used by the item routes. */
+export async function orderViewById(db: D1Database, id: string): Promise<OrderResponse | null> {
+  const o = await loadOrder(db, id);
+  return o ? orderView(db, o) : null;
 }
 
 async function loadOrder(db: D1Database, id: string) {

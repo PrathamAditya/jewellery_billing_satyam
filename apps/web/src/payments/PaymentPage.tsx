@@ -8,7 +8,7 @@ import { niceDate } from "../rates/api";
 import { getPayment, listRefunds, moveCheque, reverseAllocation, reverseRefund, voidPayment } from "./api";
 import RefundDialog from "./RefundDialog";
 import { takeOpenOnLoad } from "../quick/openOnLoad";
-import WhatsAppLink from "../whatsapp/WhatsAppLink";
+import WhatsAppBox from "../whatsapp/WhatsAppBox";
 import { receiptMessage } from "../whatsapp/links";
 
 const when = (iso: string) => new Date(iso).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
@@ -106,16 +106,8 @@ export default function PaymentPage({ id }: { id: string }) {
       <div className="flex items-start justify-between gap-2 flex-wrap">
         <div>
           <h1 className="text-2xl font-semibold">{p.receiptNo ?? (p.kind === "old_gold" ? "Old gold used on an invoice" : "Payment at sale")}{p.voided && <span className="ml-3 text-sm text-red-700 border border-red-200 rounded px-1.5 py-0.5 align-middle">voided</span>}</h1>
-          <p className="text-stone-500 text-sm">{niceDate(p.receiptDate)} · {p.payer.name} · {KIND_LABEL[p.kind]}</p>
+          <p className="text-stone-500 text-sm">{niceDate(p.receiptDate)} · {p.payer.name} · {KIND_LABEL[p.kind]}{p.orderNo ? ` · Order ${p.orderNo}` : ""}</p>
           {p.voided && <p className="text-red-700 text-sm">Voided: {p.voidReason}</p>}
-          {!p.voided && p.receiptNo && (
-            <WhatsAppLink
-              phone={p.payer.mobile}
-              text={receiptMessage({ customerName: p.payer.name, receiptNo: p.receiptNo, amountPaise: p.amountPaise, remainingPaise: p.remainingPaise, shopName: String((p.header as { business?: { legalName?: string } } | null)?.business?.legalName ?? "") })}
-              label="Send receipt on WhatsApp"
-              compact
-            />
-          )}
         </div>
         {p.kind !== "at_sale" && (
           <div className={`flex gap-2 ${pcOnly}`}>
@@ -213,6 +205,19 @@ export default function PaymentPage({ id }: { id: string }) {
           </section>
         );
       })}
+
+      {p.receiptNo && !p.voided && (
+        <section className="flex flex-col gap-2" aria-label="Message the customer">
+          <h2 className="font-semibold">Tell the customer on WhatsApp</h2>
+          <div className="bg-white border border-stone-200 rounded-xl p-3">
+            <WhatsAppBox
+              id={p.receiptNo}
+              defaultPhone={p.payer.mobile}
+              presets={[{ label: "Payment received", text: receiptMessage({ customerName: p.payer.name, receiptNo: p.receiptNo, amountPaise: p.amountPaise, remainingPaise: p.remainingPaise, shopName: "" }) }]}
+            />
+          </div>
+        </section>
+      )}
 
       <section className="flex flex-col gap-2">
         <h2 className="font-semibold">Applied to</h2>
