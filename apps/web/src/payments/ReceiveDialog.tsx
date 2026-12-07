@@ -7,6 +7,7 @@ import { getApplicable } from "../rates/api";
 import { getLedger } from "../ledger/api";
 import { getSettings } from "../settings/api";
 import { searchInvoices } from "../invoice/api";
+import { openOrdersOf } from "../orders/api";
 import { createPayment } from "./api";
 
 type Props = {
@@ -54,6 +55,23 @@ export default function ReceiveDialog({ customer: fixed, invoice, order, default
     invoice ? (defaultInvoicePurpose ?? "against_invoices") : "advance",
   );
   const [oldRef, setOldRef] = useState("");
+  // Spec 016b R5: an advance with no order opens a new order automatically, unless the owner picks another choice.
+  const [orderChoice, setOrderChoice] = useState<"new" | "existing" | "none">("new");
+  const [existingOrderId, setExistingOrderId] = useState("");
+  const [openOrders, setOpenOrders] = useState<{ id: string; orderNo: string; description: string }[]>([]
+  );
+  useEffect(() => {
+    setExistingOrderId("");
+    if (!customerId || order || purpose !== "advance") {
+      setOpenOrders([]);
+      return;
+    }
+    let alive = true;
+    openOrdersOf(customerId).then((r) => alive && setOpenOrders(r.items.map((o) => ({ id: o.id, orderNo: o.orderNo, description: o.description })))).catch(() => alive && setOpenOrders([]));
+    return () => {
+      alive = false;
+    };
+  }, [customerId, order?.id, purpose]);
   // Spec 019b C8: cheque details, shown when the mode is cheque.
   const [chequeBank, setChequeBank] = useState("");
   const [chequeDate, setChequeDate] = useState("");
@@ -149,6 +167,12 @@ export default function ReceiveDialog({ customer: fixed, invoice, order, default
       }));
     }
     if (order && purpose === "advance") body.orderId = order.id;
+    if (!order && purpose === "advance" && customerId) {
+      if (orderChoice === "existing") {
+        if (!existingOrderId) return setFieldError("Choose the order, or choose a new order");
+        body.orderId = existingOrderId;
+      } else if (orderChoice === "none") body.noOrder = true;
+    }
     if (purpose === "opening_advance") {
       body.oldReference = oldRef.trim();
       if (order) body.orderId = order.id;
@@ -351,6 +375,24 @@ export default function ReceiveDialog({ customer: fixed, invoice, order, default
             <label className="flex items-center gap-2"><input type="radio" checked={purpose === "advance"} onChange={() => setPurpose("advance")} /> {order ? `Advance on ${order.orderNo}` : "Advance for a future order (no invoice yet)"}</label>
             <label className="flex items-center gap-2"><input type="radio" checked={purpose === "opening_advance"} onChange={() => setPurpose("opening_advance")} /> Advance from the old booklet (already received before)</label>
             <label className="flex items-center gap-2"><input type="radio" checked={purpose === "against_invoices"} onChange={() => setPurpose("against_invoices")} disabled={!customerId} /> Pay outstanding invoices</label>
+          </fieldset>
+        )}
+
+        {!invoice && !order && purpose === "advance" && customerId && (
+          <fieldset className="flex flex-col gap-2 text-sm border border-stone-200 rounded-lg p-3" aria-label="Order for this advance">
+            <legend className="font-medium px-1">Order for this advance</legend>
+            <label className="flex items-center gap-2"><input type="radio" checked={orderChoice === "new"} onChange={() => setOrderChoice("new")} /> New order (automatic number)</label>
+            <label className="flex items-center gap-2">
+              <input type="radio" checked={orderChoice === "existing"} onChange={() => setOrderChoice("existing")} disabled={openOrders.length === 0} />
+              Add to an existing order{openOrders.length === 0 ? " (this customer has no open order)" : ""}
+            </label>
+            {orderChoice === "existing" && openOrders.length > 0 && (
+              <select className={inputClass} value={existingOrderId} onChange={(e) => setExistingOrderId(e.target.value)} aria-label="Existing order">
+                <option value="">Choose the order</option>
+                {openOrders.map((o) => <option key={o.id} value={o.id}>{o.orderNo}{o.description ? ` · ${o.description}` : ""}</option>)}
+              </select>
+            )}
+            <label className="flex items-center gap-2"><input type="radio" checked={orderChoice === "none"} onChange={() => setOrderChoice("none")} /> No order (general advance)</label>
           </fieldset>
         )}
 

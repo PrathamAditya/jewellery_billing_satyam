@@ -5,6 +5,8 @@ import { useAuth } from "../auth";
 import { navigate } from "../router";
 import { Alert, Field, Modal, btnPrimary, btnSecondary, inputClass, pcOnly } from "../customers/ui";
 import { niceDate } from "../rates/api";
+import WhatsAppBox from "../whatsapp/WhatsAppBox";
+import { receiptMessage } from "../whatsapp/links";
 import { getPayment, moveCheque, reverseAllocation, voidPayment } from "./api";
 
 const when = (iso: string) => new Date(iso).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
@@ -169,6 +171,19 @@ export default function PaymentPage({ id }: { id: string }) {
           </section>
         );
       })}
+
+      {p.receiptNo && !p.voided && (
+        <section className="flex flex-col gap-2" aria-label="Message the customer">
+          <h2 className="font-semibold">Tell the customer on WhatsApp</h2>
+          <div className="bg-white border border-stone-200 rounded-xl p-3">
+            <WhatsAppBox
+              id={p.receiptNo}
+              defaultPhone={p.payer.mobile}
+              presets={[{ label: "Payment received", text: receiptMessage({ customerName: p.payer.name, receiptNo: p.receiptNo, amountPaise: p.amountPaise, remainingPaise: p.remainingPaise, shopName: "" }) }]}
+            />
+          </div>
+        </section>
+      )}
 
       <section className="flex flex-col gap-2">
         <h2 className="font-semibold">Applied to</h2>

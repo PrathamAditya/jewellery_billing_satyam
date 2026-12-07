@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useLayoutEffect, useState } from "react";
+import { Suspense, lazy, useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 import { healthResponseSchema } from "@jewellery/shared";
 import AccountMenu from "./AccountMenu";
 import Login from "./Login";
@@ -39,6 +39,8 @@ import { JobPage, KarigarListPage, KarigarPage, NewJobPage } from "./karigar/Kar
 import ForcePasswordChange from "./ForcePasswordChange";
 import BusinessBanner from "./settings/BusinessBanner";
 import ThemeToggle from "./ThemeToggle";
+import RemindersPanel from "./orders/RemindersPanel";
+import { useReminders } from "./orders/useReminders";
 import { applyTheme, currentTheme } from "./theme";
 
 // The print views carry the print fonts and stylesheet, so they load only when a print page is opened (spec 014 R3).
@@ -68,6 +70,11 @@ function Home() {
         <BusinessBanner />
         <TodayRates />
       </div>
+      {can("advances.view") && (
+        <div className="w-full max-w-3xl mb-8">
+          <RemindersPanel />
+        </div>
+      )}
       {/* Spec 030: read-only dashboard, shown only to users with dashboard.view. */}
       {can("dashboard.view") && (
         <div className="w-full mb-8">
@@ -146,6 +153,9 @@ function Shell() {
   const onPrint = path.startsWith("/print/");
   if (onPrint) applyTheme("light");
   useLayoutEffect(() => applyTheme(onPrint ? "light" : currentTheme()), [onPrint]);
+  // Spec 016b R10: the count of deliveries due soon, refreshed whenever the screen changes. Before the print early return, so the hooks stay in the same order.
+  const reminders = useReminders(!onPrint && can("advances.view"), path);
+  const reminderCount = reminders?.count ?? 0;
   // Print views show only the document, with no app header (spec 014 R1).
   if (path.startsWith("/print/")) {
     return (
@@ -164,7 +174,7 @@ function Shell() {
   const inCalculator = path.startsWith("/calculator");
   const inAudit = path.startsWith("/audit");
   const inCash = path.startsWith("/cash-closing");
-  const link = (href: string, label: string, active: boolean, extra = "") => (
+  const link = (href: string, label: ReactNode, active: boolean, extra = "") => (
     <a href={href} className={`px-2 sm:px-3 py-1.5 rounded-lg text-sm whitespace-nowrap ${extra} ${active ? "bg-stone-900 text-white" : "text-stone-700 hover:bg-stone-100"}`}>
       {label}
     </a>
@@ -183,7 +193,7 @@ function Shell() {
           {can("invoices.view") && link("#/invoices", "Invoices", inInvoices)}
           {can("customers.view") && link("#/customers", "Customers", inCustomers)}
           {can("payments.view") && link("#/payments", "Payments", inPayments)}
-          {can("advances.view") && link("#/orders", "Orders", inOrders)}
+          {can("advances.view") && link("#/orders", <>Orders{reminderCount > 0 && <span className="ml-1.5 inline-block min-w-5 px-1.5 rounded-full bg-amber-500 text-white text-xs text-center" aria-label={`${reminderCount} deliveries due soon`}>{reminderCount}</span>}</>, inOrders)}
           {can("ledger.view") && link("#/outstanding", "Outstanding", path.startsWith("/outstanding"))}
           {can("invoices.view") && link("#/credit-notes", "Credit notes", path.startsWith("/credit-notes"))}
           {can("reports.view") && link("#/reports", "Reports", path.startsWith("/reports"))}

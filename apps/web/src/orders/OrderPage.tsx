@@ -6,7 +6,11 @@ import { navigate } from "../router";
 import { Alert, Field, Modal, btnPrimary, btnSecondary, inputClass, pcOnly } from "../customers/ui";
 import { niceDate } from "../rates/api";
 import ReceiveDialog from "../payments/ReceiveDialog";
-import { cancelOrder, closeOrder, getOrder } from "./api";
+import { getSettings } from "../settings/api";
+import WhatsAppBox from "../whatsapp/WhatsAppBox";
+import { orderReadyMessage, receiptMessage } from "../whatsapp/links";
+import { cancelOrder, closeOrder, getOrder, updateOrder } from "./api";
+import OrderItems from "./OrderItems";
 
 export default function OrderPage({ id }: { id: string }) {
   const { can } = useAuth();
@@ -20,6 +24,12 @@ export default function OrderPage({ id }: { id: string }) {
   const [refundMode, setRefundMode] = useState<"cash" | "upi" | "bank_transfer" | "cheque">("bank_transfer");
   const [refundRef, setRefundRef] = useState("");
   const [cancelError, setCancelError] = useState<string | null>(null);
+  const [shopName, setShopName] = useState("");
+  const [dateText, setDateText] = useState<string | null>(null);
+  useEffect(() => {
+    // Staff may not read the settings; the messages then simply have no shop name.
+    getSettings().then((s) => setShopName(s.business.legalName)).catch(() => undefined);
+  }, []);
 
   const load = () => getOrder(id).then(setO).catch((e) => setError(e instanceof ApiError && e.status === 404 ? "Order not found." : "Could not load the order"));
   useEffect(() => void load(), [id]);
@@ -55,6 +65,12 @@ export default function OrderPage({ id }: { id: string }) {
   if (error) return <Alert>{error}</Alert>;
   if (!o) return <p className="text-stone-500">Loading...</p>;
   const open = o.status === "open";
+  const pending = o.items.filter((i) => !i.billed && (!i.ready || (i.needsHallmark && !i.hallmarkDone) || (i.extraWork && !i.extraWorkDone))).map((i) => i.description);
+  const lastAdvance = [...o.advances].reverse().find((a) => a.receiptNo);
+  const presets = [
+    { label: "Order update", text: orderReadyMessage({ customerName: o.customerName, orderNo: o.orderNo, shopName, expectedDate: o.expectedDate, allReady: o.items.length > 0 && pending.length === 0, pending }) },
+    ...(lastAdvance ? [{ label: "Advance received", text: receiptMessage({ customerName: o.customerName, receiptNo: lastAdvance.receiptNo!, amountPaise: lastAdvance.amountPaise, remainingPaise: o.remainingPaise, shopName }) }] : []),
+  ];
   return (
     <div className="flex flex-col gap-4">
       <a href="#/orders" className="text-sm text-stone-600 underline">All orders</a>
@@ -77,6 +93,37 @@ export default function OrderPage({ id }: { id: string }) {
         <div className="py-1.5"><dt className="text-sm text-stone-500">Advance held for this order</dt><dd className="font-medium">{formatMoney(o.remainingPaise)}</dd></div>
         <div className="py-1.5"><dt className="text-sm text-stone-500">Cancelled as</dt><dd>{o.cancelResolution ?? "-"}</dd></div>
       </dl>
+
+      <section className="flex flex-col gap-2" aria-label="Delivery date">
+        <h2 className="font-semibold">Delivery date</h2>
+        {open && can("advances.create") ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <input className={`${inputClass} w-44`} type="date" value={dateText ?? o.expectedDate ?? ""} onChange={(e) => setDateText(e.target.value)} aria-label="Expected delivery date" />
+            <button
+              className={btnSecondary}
+              disabled={dateText === null || dateText === (o.expectedDate ?? "")}
+              onClick={() =>
+                void updateOrder(o.id, { expectedDate: dateText || null })
+                  .then((x) => (setO(x), setDateText(null), setNotice("Delivery date saved. You will see a reminder a week before if something is not ready.")))
+                  .catch((e) => setError(e instanceof ApiError ? e.message : "Could not save the date"))
+              }
+            >
+              Save date
+            </button>
+          </div>
+        ) : (
+          <p className="text-sm text-stone-600">{o.expectedDate ? niceDate(o.expectedDate) : "Not set"}</p>
+        )}
+      </section>
+
+      <OrderItems order={o} onChange={(next, text) => (setO(next), setNotice(text ?? null))} />
+
+      <section className="flex flex-col gap-2" aria-label="Message the customer">
+        <h2 className="font-semibold">Message the customer on WhatsApp</h2>
+        <div className="bg-white border border-stone-200 rounded-xl p-3">
+          <WhatsAppBox id={o.orderNo} defaultPhone={o.customerMobile} presets={presets} />
+        </div>
+      </section>
 
       <section className="flex flex-col gap-2">
         <h2 className="font-semibold">Advances</h2>

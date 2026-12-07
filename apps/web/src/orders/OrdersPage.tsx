@@ -8,6 +8,7 @@ import { useDebounced } from "../customers/useDebounced";
 import { Alert, Field, Modal, btnPrimary, btnSecondary, inputClass, pcOnly } from "../customers/ui";
 import { createOrder, listOrders } from "./api";
 import { ApiError } from "../api";
+import RemindersPanel from "./RemindersPanel";
 
 function NewOrderDialog({ onClose, onCreated }: { onClose: () => void; onCreated: (id: string) => void }) {
   const [customer, setCustomer] = useState<CustomerResponse | null>(null);
@@ -60,6 +61,7 @@ export default function OrdersPage() {
         <h1 className="text-2xl font-semibold">Orders</h1>
         {can("advances.create") && <button className={`${btnPrimary} ${pcOnly}`} onClick={() => setCreating(true)}>New order</button>}
       </div>
+      <RemindersPanel title="Reminders: deliveries due soon" />
       <input className={inputClass} type="search" placeholder="Search by order number or customer" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search orders" />
       {error && <Alert>{error}</Alert>}
       <div className="bg-white border border-stone-200 rounded-xl overflow-x-auto">
