@@ -80,7 +80,10 @@ ok(await page.locator("text=2 of 2 items are not marked ready yet").count() >= 1
 await page.click('button:has-text("Fix rate from today\'s rates")');
 await page.waitForSelector("text=Rate fixed on 2 items");
 const priced = await page.locator('li[aria-label="Item 1"]').innerText();
-ok(/Gold ₹12,350\.00 per g/.test(priced), "the saved 22K rate was fixed on the item");
+// The day's saved 22K rate may have been set by an earlier script in the shared local database, so read it back.
+const dayRate = (await api("GET", "/api/rates/applicable")).body.rates.gold_22k916.pricePaisePerKg;
+const perGram = (dayRate / 100_000).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 3 });
+ok(priced.includes(`Gold ₹${perGram} per g`), `the saved 22K rate (₹${perGram} per g) was fixed on the item`);
 const ring = await api("GET", `/api/orders/${orderId}`);
 const ringAmount = ring.body.items[0].figures.payablePaise;
 ok(priced.includes("₹" + (ringAmount / 100).toLocaleString("en-IN", { minimumFractionDigits: 2 })), "the item shows its amount with GST from the server's figures");
@@ -93,6 +96,7 @@ await page.waitForSelector("section[aria-label='Delivery reminders']");
 ok(await page.locator(`section[aria-label='Delivery reminders'] a:has-text("${orderNo}")`).count() === 1, "Home lists the order as a delivery due soon");
 const panel = await page.locator("section[aria-label='Delivery reminders']").innerText();
 ok(panel.includes("Gold ring: not ready, hallmark pending") && panel.includes("Chain: not ready, extra work pending (Polish twice)"), "the reminder says what is pending on each item");
+await page.waitForSelector("nav a:has-text('Orders') span[aria-label$='deliveries due soon']");
 ok(await page.locator("nav a:has-text('Orders') span[aria-label$='deliveries due soon']").count() === 1, "the Orders link carries a count badge");
 const wa = await page.locator(`section[aria-label='Delivery reminders'] a[aria-label^="Open WhatsApp"]`).first().getAttribute("href");
 ok(wa.startsWith("https://wa.me/919876543210?text="), "the reminder has a WhatsApp link to the saved mobile");
