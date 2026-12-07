@@ -363,12 +363,13 @@ function FullLines({ rows, onChange, rowErrors = {}, rates, showPurity = false, 
                       </button>
                     )}
                     <button
-                      className="px-2 py-1.5 text-sm text-stone-600 hover:text-red-700 disabled:opacity-30"
+                      className="px-3 py-1.5 text-sm rounded-lg border border-red-300 text-red-700 bg-white hover:bg-red-50 disabled:opacity-30 disabled:border-stone-200 disabled:text-stone-500"
                       disabled={rows.length === 1}
+                      title={rows.length === 1 ? "A bill needs at least one line" : `Remove line ${i + 1}`}
                       onClick={() => onChange(rows.filter((_, j) => j !== i))}
                       aria-label={`Remove line ${i + 1}`}
                     >
-                      Remove
+                      Remove line
                     </button>
                   </div>
                 </div>
@@ -566,8 +567,8 @@ function PendingLines({ rows, onChange, rowErrors }: { rows: LineText[]; onChang
               </td>
               <td className="pb-2">
                 <div className="flex flex-col gap-1">
-                  <button className="px-2 py-2 text-sm text-stone-600 hover:text-red-700 disabled:opacity-30" disabled={rows.length === 1} onClick={() => onChange(rows.filter((_, j) => j !== i))} aria-label={`Remove line ${i + 1}`}>
-                    Remove
+                  <button className="px-3 py-1.5 text-sm rounded-lg border border-red-300 text-red-700 bg-white hover:bg-red-50 disabled:opacity-30" disabled={rows.length === 1} onClick={() => onChange(rows.filter((_, j) => j !== i))} aria-label={`Remove line ${i + 1}`}>
+                    Remove line
                   </button>
                   {(rowErrors[i] ?? []).map((m) => (
                     <span key={m} role="alert" className="text-xs text-red-700 max-w-40">

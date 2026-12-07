@@ -8,6 +8,7 @@ import CustomerList from "./customers/CustomerList";
 import CustomerPage from "./customers/CustomerPage";
 import { EditCustomerPage, NewCustomerPage, PickerDemoPage } from "./customers/pages";
 import CalculatorPage from "./calculator/CalculatorPage";
+import AverageRatePage from "./calculator/AverageRatePage";
 import InvoiceList from "./invoice/InvoiceList";
 import InvoicePage from "./invoice/InvoicePage";
 import { EditInvoicePage, NewInvoicePage } from "./invoice/pages";
@@ -135,6 +136,7 @@ function Page({ path, meId }: { path: string; meId: string }) {
   if (parts[0] === "integrity") return <IntegrityPage />;
   if (parts[0] === "cash-closing") return <CashClosingPage />;
   if (parts[0] === "calculator") return <CalculatorPage />;
+  if (parts[0] === "average-rate") return <AverageRatePage />;
   if (parts[0] === "picker-demo") return <PickerDemoPage />;
   return <Home />;
 }
@@ -193,6 +195,7 @@ function Shell() {
           {can("karigar.view") && link("#/karigar", "Karigars", path.startsWith("/karigar"))}
           {can("rates.view") && link("#/rates", "Rates", inRates)}
           {can("invoices.view") && link("#/calculator", "Calculator", inCalculator, "max-md:hidden")}
+          {can("invoices.view") && link("#/average-rate", "Average rate", path.startsWith("/average-rate"))}
           {can("settings.view") && link("#/settings", "Settings", inSettings)}
           {can("users.manage") && link("#/users", "People", path.startsWith("/users"))}
           {can("audit.view") && link("#/audit", "Audit", inAudit)}
