@@ -7,6 +7,7 @@ import { useDebounced } from "../customers/useDebounced";
 import { Alert, btnPrimary, inputClass, pcOnly } from "../customers/ui";
 import { listPayments, pendingCheques } from "./api";
 import ReceiveDialog from "./ReceiveDialog";
+import { takeOpenOnLoad } from "../quick/openOnLoad";
 
 export default function PaymentsPage() {
   const { can } = useAuth();
@@ -16,7 +17,7 @@ export default function PaymentsPage() {
   const [items, setItems] = useState<PaymentSummary[]>([]);
   const [next, setNext] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [receiving, setReceiving] = useState(false);
+  const [receiving, setReceiving] = useState(() => takeOpenOnLoad("payment"));
   const [pending, setPending] = useState<ChequePendingResponse | null>(null);
   const query = useDebounced(q, 250);
 

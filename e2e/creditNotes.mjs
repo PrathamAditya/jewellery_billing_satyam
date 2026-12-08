@@ -91,9 +91,10 @@ ok(await page.locator(`a:has-text("${cnNo}")`).isVisible(), "the settlement page
 
 // ---- print view ----
 await page.goto(`${B}/#/print/credit-note/${noteId}`);
-await page.waitForSelector('div.serif:text-is("CREDIT NOTE")');
-ok(await page.locator(`div:text-is("No. ${cnNo}")`).isVisible(), "the printed credit note carries its number");
-ok(await page.locator('div:text-is("Credit amount")').first().isVisible().catch(() => false) || (await page.locator("span:text-is('Credit amount')").count()) >= 1, "the printed credit note shows the amount");
+// Feedback 5 Dec 2026: the credit note prints in the invoice's design.
+await page.waitForSelector('.print-stage h1:text-is("Credit Note")');
+ok(await page.locator(`.print-stage .p-meta-box:has-text("${cnNo}")`).isVisible(), "the printed credit note carries its number");
+ok(await page.locator(".print-stage .p-grand-total-card").isVisible(), "the printed credit note shows the amount in the invoice's amount card");
 
 // ---- void: the applied credit goes back to the bill ----
 await page.goto(`${B}/#/credit-notes/${noteId}`);

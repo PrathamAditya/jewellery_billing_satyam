@@ -112,6 +112,20 @@ describe("invoice print: reference figures", () => {
     expect(html).toContain("OGP-0004");
   });
 
+  it("prints a written-off short payment on the back page, inside the received total", () => {
+    const withWriteOff = {
+      ...settlement,
+      receivedPaise: 1_700_000 + 1_000,
+      balanceDuePaise: 20_632_300 - 1_701_000,
+      writeOffLines: [{ id: "w1", date: "2026-11-01", amountPaise: 1_000, reason: null, createdBy: "u" }],
+    } as unknown as SettlementResponse;
+    const html = render(invoice(1), withWriteOff);
+    expect(html).toContain("Less: Short Payment Written Off");
+    expect(html).toContain("10.00");
+    expect(html).toContain("17,010.00");
+    expect(render(invoice(1))).not.toContain("Written Off");
+  });
+
   it("never prints internal fields: gold and labour rates are not in the markup", () => {
     const html = render(invoice(1, { lines: [line(1, { goldRatePaisePerKg: 99_999, labourRatePaisePerKg: 77_777 })] }));
     expect(html).not.toMatch(/Labour/i);

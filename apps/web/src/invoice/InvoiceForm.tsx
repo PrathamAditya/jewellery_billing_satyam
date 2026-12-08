@@ -11,6 +11,7 @@ import LinesEditor from "./LinesEditor";
 import ReversePanel from "./ReversePanel";
 import { createInvoice, createPendingInvoice, updateInvoice } from "./api";
 import { blankLine, isTouched, lineTextFromSaved, parseLine, parsePendingLine, type LineText } from "./lines";
+import WhatsAppLink from "../whatsapp/WhatsAppLink";
 
 type Props = { invoice?: InvoiceResponse; onSaved: (i: InvoiceResponse) => void; onCancel: () => void };
 
@@ -193,6 +194,7 @@ export default function InvoiceForm({ invoice, onSaved, onCancel }: Props) {
           </Field>
           <Field label="Mobile" error={err("customerMobile")}>
             <input className={inputClass} value={mobile} onChange={(e) => setMobile(e.target.value)} inputMode="tel" autoComplete="off" />
+            <WhatsAppLink phone={mobile} text={name.trim() ? `Namaste ${name.trim()},` : "Namaste,"} label="Message on WhatsApp" compact />
           </Field>
           <Field label="Address" error={err("customerAddress")}>
             <textarea className={`${inputClass} min-h-[5rem] resize-y`} rows={3} value={address} onChange={(e) => setAddress(e.target.value)} autoComplete="off" />

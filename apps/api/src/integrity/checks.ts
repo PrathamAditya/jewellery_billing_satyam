@@ -103,7 +103,8 @@ async function invoiceBalance(db: D1Database): Promise<Problem[]> {
     db,
     `SELECT i.id, i.invoice_no, i.payable_paise,
        COALESCE((SELECT SUM(a.amount_paise) FROM payment_allocations a WHERE a.invoice_id = i.id AND a.reversed_at IS NULL), 0) AS received,
-       COALESCE((SELECT SUM(x.amount_paise) FROM credit_applications x WHERE x.invoice_id = i.id AND x.reversed_at IS NULL), 0) AS credited
+       COALESCE((SELECT SUM(x.amount_paise) FROM credit_applications x WHERE x.invoice_id = i.id AND x.reversed_at IS NULL), 0)
+         + COALESCE((SELECT SUM(w.amount_paise) FROM invoice_writeoffs w WHERE w.invoice_id = i.id AND w.reversed_at IS NULL), 0) AS credited
      FROM invoices i`,
   );
   return invoices
@@ -165,6 +166,7 @@ const NUMBERED = [
   { series: "CN", sql: "SELECT id, cn_no AS number, fy, serial FROM credit_notes", kind: "credit_note", link: null },
   { series: "PUR", sql: "SELECT id, purchase_no AS number, fy, serial FROM purchases", kind: "purchase", link: null },
   { series: "JOB", sql: "SELECT id, job_no AS number, fy, serial FROM karigar_jobs", kind: "karigar_job", link: null },
+  { series: "RFD", sql: "SELECT id, refund_no AS number, fy, serial FROM payment_refunds WHERE refund_no IS NOT NULL", kind: "refund", link: null },
 ];
 async function numberSeries(db: D1Database): Promise<Problem[]> {
   const counters = new Map<string, number>();

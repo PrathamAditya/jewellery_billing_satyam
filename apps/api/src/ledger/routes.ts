@@ -171,6 +171,15 @@ export async function ledgerOf(db: D1Database, customerId: string, from: string 
     if (p.reversed_at) events.push({ date: ist(p.reversed_at), ts: p.reversed_at, order: 4, type: "Credit payout reversed", reference: p.cn_no, description: `Payout from ${p.cn_no} reversed`, out: 0, adv: 0, cr: p.amount_paise });
   }
 
+  // Write-offs (short payments accepted as a loss) reduce what the customer owes, like a settled amount.
+  const writeOffs = (await db.prepare(
+    `SELECT w.amount_paise, w.write_off_date, w.created_at, w.reversed_at, i.invoice_no FROM invoice_writeoffs w JOIN invoices i ON i.id = w.invoice_id WHERE i.customer_id = ?1`,
+  ).bind(customerId).all<{ amount_paise: number; write_off_date: string; created_at: string; reversed_at: string | null; invoice_no: string }>()).results;
+  for (const w of writeOffs) {
+    events.push({ date: w.write_off_date, ts: w.created_at, order: 3, type: "Written off", reference: w.invoice_no, description: `Short payment on ${w.invoice_no} written off`, out: -w.amount_paise, adv: 0, cr: 0 });
+    if (w.reversed_at) events.push({ date: ist(w.reversed_at), ts: w.reversed_at, order: 4, type: "Write-off reversed", reference: w.invoice_no, description: `Write-off on ${w.invoice_no} reversed`, out: w.amount_paise, adv: 0, cr: 0 });
+  }
+
   events.sort((x, y) => x.date.localeCompare(y.date) || x.order - y.order || x.ts.localeCompare(y.ts));
 
   let out = 0;
@@ -229,7 +238,8 @@ const TOTALS_SQL = `SELECT c.id AS customer_id, c.name AS customer_name,
   + COALESCE((SELECT SUM(o.amount_paise) FROM opening_balances o WHERE o.customer_id = c.id AND o.voided_at IS NULL), 0)
   - COALESCE((SELECT SUM(a.amount_paise) FROM payment_allocations a JOIN invoices ai ON ai.id = a.invoice_id WHERE ai.customer_id = c.id AND a.reversed_at IS NULL), 0)
   - COALESCE((SELECT SUM(a.amount_paise) FROM payment_allocations a JOIN opening_balances ao ON ao.id = a.opening_balance_id WHERE ao.customer_id = c.id AND a.reversed_at IS NULL), 0)
-  - COALESCE((SELECT SUM(x.amount_paise) FROM credit_applications x JOIN credit_notes n ON n.id = x.credit_note_id WHERE n.customer_id = c.id AND x.reversed_at IS NULL), 0) AS outstanding,
+  - COALESCE((SELECT SUM(x.amount_paise) FROM credit_applications x JOIN credit_notes n ON n.id = x.credit_note_id WHERE n.customer_id = c.id AND x.reversed_at IS NULL), 0)
+  - COALESCE((SELECT SUM(w.amount_paise) FROM invoice_writeoffs w JOIN invoices wi ON wi.id = w.invoice_id WHERE wi.customer_id = c.id AND w.reversed_at IS NULL), 0) AS outstanding,
   COALESCE((SELECT SUM(p.amount_paise - COALESCE((SELECT SUM(x.amount_paise) FROM payment_allocations x WHERE x.payment_id = p.id AND x.reversed_at IS NULL), 0) - COALESCE((SELECT SUM(r.amount_paise) FROM payment_refunds r WHERE r.payment_id = p.id AND r.reversed_at IS NULL), 0))
             FROM payments p WHERE p.customer_id = c.id AND p.voided_at IS NULL), 0) AS advance
   FROM customers c`;

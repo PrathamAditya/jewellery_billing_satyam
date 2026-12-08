@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useLayoutEffect, useState } from "react";
+import { Suspense, lazy, useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 import { healthResponseSchema } from "@jewellery/shared";
 import AccountMenu from "./AccountMenu";
 import Login from "./Login";
@@ -8,6 +8,8 @@ import CustomerList from "./customers/CustomerList";
 import CustomerPage from "./customers/CustomerPage";
 import { EditCustomerPage, NewCustomerPage, PickerDemoPage } from "./customers/pages";
 import CalculatorPage from "./calculator/CalculatorPage";
+import AverageRatePage from "./calculator/AverageRatePage";
+import QuickCreatePage from "./quick/QuickCreatePage";
 import InvoiceList from "./invoice/InvoiceList";
 import InvoicePage from "./invoice/InvoicePage";
 import { EditInvoicePage, NewInvoicePage } from "./invoice/pages";
@@ -36,9 +38,12 @@ import { LocationStockPage, LocationsPage } from "./inventory/LocationPages";
 import { NewPurchasePage, PurchasePage, PurchasesListPage } from "./inventory/PurchasePages";
 import { ReconciliationPage, ReconciliationsPage } from "./inventory/ReconciliationPages";
 import { JobPage, KarigarListPage, KarigarPage, NewJobPage } from "./karigar/KarigarPages";
+import { HisaabRoute } from "./karigar/HisaabPages";
 import ForcePasswordChange from "./ForcePasswordChange";
 import BusinessBanner from "./settings/BusinessBanner";
 import ThemeToggle from "./ThemeToggle";
+import RemindersPanel from "./orders/RemindersPanel";
+import { useReminders } from "./orders/useReminders";
 import { applyTheme, currentTheme } from "./theme";
 
 // The print views carry the print fonts and stylesheet, so they load only when a print page is opened (spec 014 R3).
@@ -68,6 +73,11 @@ function Home() {
         <BusinessBanner />
         <TodayRates />
       </div>
+      {can("advances.view") && (
+        <div className="w-full max-w-3xl mb-8">
+          <RemindersPanel />
+        </div>
+      )}
       {/* Spec 030: read-only dashboard, shown only to users with dashboard.view. */}
       {can("dashboard.view") && (
         <div className="w-full mb-8">
@@ -126,6 +136,7 @@ function Page({ path, meId }: { path: string; meId: string }) {
   if (parts[0] === "karigar") {
     if (parts[1] === "jobs" && parts[2]?.startsWith("new")) return <NewJobPage />;
     if (parts[1] === "jobs" && parts[2]) return <JobPage id={parts[2]} />;
+    if (parts[1] && parts[2] === "hisaab") return <HisaabRoute karigarId={parts[1]} rest={parts.slice(3)} />;
     if (parts[1]) return <KarigarPage id={parts[1]} />;
     return <KarigarListPage />;
   }
@@ -135,6 +146,8 @@ function Page({ path, meId }: { path: string; meId: string }) {
   if (parts[0] === "integrity") return <IntegrityPage />;
   if (parts[0] === "cash-closing") return <CashClosingPage />;
   if (parts[0] === "calculator") return <CalculatorPage />;
+  if (parts[0] === "average-rate") return <AverageRatePage />;
+  if (parts[0] === "new" && parts.length === 1) return <QuickCreatePage />;
   if (parts[0] === "picker-demo") return <PickerDemoPage />;
   return <Home />;
 }
@@ -146,6 +159,9 @@ function Shell() {
   const onPrint = path.startsWith("/print/");
   if (onPrint) applyTheme("light");
   useLayoutEffect(() => applyTheme(onPrint ? "light" : currentTheme()), [onPrint]);
+  // Spec 016b R10: the count of deliveries due soon, refreshed whenever the screen changes. Before the print early return, so the hooks stay in the same order.
+  const reminders = useReminders(!onPrint && can("advances.view"), path);
+  const reminderCount = reminders?.count ?? 0;
   // Print views show only the document, with no app header (spec 014 R1).
   if (path.startsWith("/print/")) {
     return (
@@ -164,7 +180,7 @@ function Shell() {
   const inCalculator = path.startsWith("/calculator");
   const inAudit = path.startsWith("/audit");
   const inCash = path.startsWith("/cash-closing");
-  const link = (href: string, label: string, active: boolean, extra = "") => (
+  const link = (href: string, label: ReactNode, active: boolean, extra = "") => (
     <a href={href} className={`px-2 sm:px-3 py-1.5 rounded-lg text-sm whitespace-nowrap ${extra} ${active ? "bg-stone-900 text-white" : "text-stone-700 hover:bg-stone-100"}`}>
       {label}
     </a>
@@ -180,10 +196,11 @@ function Shell() {
         <nav className="flex items-center gap-1 sm:gap-2 min-w-0 overflow-x-auto">
           <span className="font-semibold mr-2 max-sm:hidden">Jewellery Billing</span>
           {link("#/", "Home", path === "/")}
+          {(can("invoices.create") || can("payments.create") || can("oldgold.create")) && link("#/new", "+ New", path === "/new")}
           {can("invoices.view") && link("#/invoices", "Invoices", inInvoices)}
           {can("customers.view") && link("#/customers", "Customers", inCustomers)}
           {can("payments.view") && link("#/payments", "Payments", inPayments)}
-          {can("advances.view") && link("#/orders", "Orders", inOrders)}
+          {can("advances.view") && link("#/orders", <>Orders{reminderCount > 0 && <span className="ml-1.5 inline-block min-w-5 px-1.5 rounded-full bg-amber-500 text-white text-xs text-center" aria-label={`${reminderCount} deliveries due soon`}>{reminderCount}</span>}</>, inOrders)}
           {can("ledger.view") && link("#/outstanding", "Outstanding", path.startsWith("/outstanding"))}
           {can("invoices.view") && link("#/credit-notes", "Credit notes", path.startsWith("/credit-notes"))}
           {can("reports.view") && link("#/reports", "Reports", path.startsWith("/reports"))}
@@ -193,6 +210,7 @@ function Shell() {
           {can("karigar.view") && link("#/karigar", "Karigars", path.startsWith("/karigar"))}
           {can("rates.view") && link("#/rates", "Rates", inRates)}
           {can("invoices.view") && link("#/calculator", "Calculator", inCalculator, "max-md:hidden")}
+          {can("invoices.view") && link("#/average-rate", "Average rate", path.startsWith("/average-rate"))}
           {can("settings.view") && link("#/settings", "Settings", inSettings)}
           {can("users.manage") && link("#/users", "People", path.startsWith("/users"))}
           {can("audit.view") && link("#/audit", "Audit", inAudit)}

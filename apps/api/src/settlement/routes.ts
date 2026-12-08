@@ -6,6 +6,10 @@ import {
   formatMoney,
   newId,
   settlementRemarksSchema,
+  MAX_WRITE_OFF_PAISE,
+  reverseWriteOffSchema,
+  writeOffRequestSchema,
+  type WriteOffLine,
   type PaymentKind,
   type PaymentMode,
   type SettlementCreditLine,
@@ -18,7 +22,7 @@ import { revisionStatement } from "../db/revisions";
 import { readJson, validationBody } from "../http";
 import { receivedFor, refundedOf } from "../payments/routes";
 import { indiaDate } from "@jewellery/shared";
-import { HELD_SQL } from "../creditNotes/money";
+import { HELD_SQL, balanceDueOn } from "../creditNotes/money";
 
 export const settlementRoutes = new Hono<AppEnv>();
 
@@ -106,7 +110,16 @@ export async function settlementOf(db: D1Database, invoiceId: string): Promise<S
     autoNote.push(`Credit note ${r.cn_no} applied: ${formatMoney(r.amount_paise)}. Credit still held in ${r.cn_no}: ${formatMoney(r.held)}.`);
   }
 
-  const received = lines.reduce((s, l) => s + l.amountPaise, 0) + creditLines.reduce((s, l) => s + l.amountPaise, 0);
+  const writeOffRows = (
+    await db
+      .prepare("SELECT id, write_off_date, amount_paise, reason, created_by FROM invoice_writeoffs WHERE invoice_id = ?1 AND reversed_at IS NULL ORDER BY created_at, id")
+      .bind(invoiceId)
+      .all<{ id: string; write_off_date: string; amount_paise: number; reason: string | null; created_by: string }>()
+  ).results;
+  const writeOffLines: WriteOffLine[] = writeOffRows.map((r) => ({ id: r.id, date: r.write_off_date, amountPaise: r.amount_paise, reason: r.reason, createdBy: r.created_by }));
+  for (const w of writeOffLines) autoNote.push(`Short payment of ${formatMoney(w.amountPaise)} written off${w.reason ? ` (${w.reason})` : ""}.`);
+
+  const received = lines.reduce((s, l) => s + l.amountPaise, 0) + creditLines.reduce((s, l) => s + l.amountPaise, 0) + writeOffLines.reduce((s, l) => s + l.amountPaise, 0);
   const remarks = (await db.prepare("SELECT remarks FROM invoice_settlements WHERE invoice_id = ?1").bind(invoiceId).first<{ remarks: string | null }>())?.remarks ?? null;
   return {
     invoice: { id: inv.id, invoiceNo: inv.invoice_no, invoiceDate: inv.invoice_date, customerId: inv.customer_id, customerName: inv.customer_name, voided: inv.voided_at !== null },
@@ -118,6 +131,7 @@ export async function settlementOf(db: D1Database, invoiceId: string): Promise<S
     remarks,
     lines,
     creditLines,
+    writeOffLines,
   };
 }
 
@@ -216,3 +230,59 @@ settlementRoutes.post("/:id/advance-allocations", async (c) => {
   return c.json(await settlementOf(db, inv.id));
 });
 
+
+/**
+ * Feedback 5 Dec 2026: write off a short payment as a loss. `POST /api/invoices/:id/writeoffs`.
+ * The amount is at most the balance due and at most MAX_WRITE_OFF_PAISE; it counts as settled money, so the balance
+ * becomes nil. It is the shop's own loss, not a GST adjustment (a real discount after sale is a credit note).
+ * Same client id and same content returns the first result (safe retry).
+ */
+settlementRoutes.post("/:id/writeoffs", async (c) => {
+  const parsed = writeOffRequestSchema.safeParse(await readJson(c));
+  if (!parsed.success) return c.json(validationBody(parsed.error), 400);
+  const db = c.env.DB;
+  const user = c.get("user");
+  const inv = await db.prepare("SELECT id, invoice_no, voided_at, rate_status FROM invoices WHERE id = ?1").bind(c.req.param("id")).first<{ id: string; invoice_no: string; voided_at: string | null; rate_status: string }>();
+  if (!inv) return c.json({ error: "not_found" }, 404);
+  const b = parsed.data;
+  if (b.id) {
+    const earlier = await db.prepare("SELECT id, invoice_id, amount_paise, reason FROM invoice_writeoffs WHERE id = ?1").bind(b.id).first<{ id: string; invoice_id: string; amount_paise: number; reason: string | null }>();
+    if (earlier) {
+      if (earlier.invoice_id === inv.id && earlier.amount_paise === b.amountPaise) return c.json({ id: earlier.id, amountPaise: earlier.amount_paise, balanceDuePaise: await balanceDueOn(db, inv.id) });
+      return c.json({ error: "id_conflict", message: "This id is already used by a different write-off" }, 409);
+    }
+  }
+  if (inv.voided_at) return c.json({ error: "voided", message: "This invoice is void" }, 409);
+  if (inv.rate_status !== "fixed") return c.json({ error: "rate_pending", message: "Fix the rate of this sale first" }, 409);
+  const due = await balanceDueOn(db, inv.id);
+  if (due <= 0) return c.json({ error: "nothing_due", message: "Nothing is due on this invoice" }, 409);
+  if (b.amountPaise > due) return c.json({ error: "exceeds_due", message: `The write-off is more than the balance due (${formatMoney(due)})`, balanceDuePaise: due }, 400);
+  if (b.amountPaise > MAX_WRITE_OFF_PAISE) return c.json({ error: "too_large", message: `A write-off can be at most ${formatMoney(MAX_WRITE_OFF_PAISE)}. For a larger reduction issue a credit note.` }, 400);
+  const today = indiaDate(c.get("now"));
+  const date = b.date ?? today;
+  if (date > today) return c.json({ error: "future_date", message: "A write-off cannot be dated in the future" }, 400);
+  const id = b.id ?? newId();
+  const now = new Date().toISOString();
+  await db.batch([
+    db.prepare("INSERT INTO invoice_writeoffs (id, invoice_id, amount_paise, reason, write_off_date, created_at, created_by) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)").bind(id, inv.id, b.amountPaise, b.reason, date, now, user.id),
+    auditStatement(db, { actor: user.id, action: "invoice_writeoff", entity: "invoice", entityId: inv.id, detail: { writeOffId: id, amountPaise: b.amountPaise, reason: b.reason } }),
+  ]);
+  return c.json({ id, amountPaise: b.amountPaise, balanceDuePaise: due - b.amountPaise }, 201);
+});
+
+/** Undo a write-off: the amount is due again. Kept in the records with who reversed it and why. */
+settlementRoutes.post("/:id/writeoffs/:writeOffId/reverse", async (c) => {
+  const parsed = reverseWriteOffSchema.safeParse(await readJson(c));
+  if (!parsed.success) return c.json(validationBody(parsed.error), 400);
+  const db = c.env.DB;
+  const user = c.get("user");
+  const w = await db.prepare("SELECT id, invoice_id, amount_paise, reversed_at FROM invoice_writeoffs WHERE id = ?1 AND invoice_id = ?2").bind(c.req.param("writeOffId"), c.req.param("id")).first<{ id: string; invoice_id: string; amount_paise: number; reversed_at: string | null }>();
+  if (!w) return c.json({ error: "not_found" }, 404);
+  if (w.reversed_at) return c.json({ error: "already_reversed", message: "This write-off was already reversed" }, 409);
+  const now = new Date().toISOString();
+  await db.batch([
+    db.prepare("UPDATE invoice_writeoffs SET reversed_at = ?2, reversed_by = ?3, reverse_reason = ?4 WHERE id = ?1").bind(w.id, now, user.id, parsed.data.reason),
+    auditStatement(db, { actor: user.id, action: "invoice_writeoff_reverse", entity: "invoice", entityId: w.invoice_id, detail: { writeOffId: w.id, amountPaise: w.amount_paise, reason: parsed.data.reason } }),
+  ]);
+  return c.json({ id: w.id, balanceDuePaise: await balanceDueOn(db, w.invoice_id) });
+});

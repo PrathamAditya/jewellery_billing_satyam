@@ -26,6 +26,7 @@ No code is written for a feature before its spec is Approved. All Wave 1 specs w
 | 012c | Discounts, stones and diamonds | Built 2026-11-02, owner review pending |
 | 015 | Payments and receipts (the money model) | Built, owner review pending |
 | 016 | Orders and advances | Built, owner review pending |
+| 016b | Order items, rate lock, one-click final bill, automatic order on an advance, delivery reminders | Built on branch `satyam-orders` (7 Dec 2026), owner review pending |
 | 018 | Old gold purchase | Built, owner review pending |
 | 017 | Settlement | Built, owner review pending |
 | 019 | Customer ledger and opening balances | Built, owner review pending |
@@ -45,6 +46,7 @@ No code is written for a feature before its spec is Approved. All Wave 1 specs w
 | 014 | Printing (invoice, settlement, receipts) | Wave 1, built 2026-11-02 (PR open), waiting for the owner's printer check |
 | 052 | Data integrity checks (read-only, owner only, command line too) | Wave 3, built on branch `spec-052-integrity`, owner review pending |
 | 023 | Karigar job work (issue, returns, wastage, labour, payouts, balances) | Wave 3, built on branch `spec-023-karigar`, owner review pending; defaults Q200 to Q209 (Q80) |
+| 023b | Karigar hisaab (account sheet A to I, previous account, print) | Built on branch `satyam-karigar`, owner review pending; Q250 to Q252 |
 | FB2 | Showroom feedback list of 25 Nov 2026 (15 points: 22K from 24K, several payment modes, other customer's advance, reverse calculation, many-item prints, old gold rows and receipts) | Built on `fix-satyam-feedback-2`, see `docs/feedback-round-2.md`; owner review pending, not deployed |
 | 050 | Backups and restore | Wave 3 (moved from Wave 1 on 2026-11-02), approved, not built |
 | 080 | Database adapter (D1-compatible over local SQLite) | Wave 4, built on branch `spec-080-db-adapter` (PR into `wave-4`), owner approval pending |

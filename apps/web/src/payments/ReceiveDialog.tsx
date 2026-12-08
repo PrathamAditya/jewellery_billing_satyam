@@ -1,12 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
-import { MAX_MODES_PER_RECEIPT, MODE_LABEL, formatMoney, newId, parseRateInput, type CustomerResponse, type InvoiceSummary, type PaymentResponse } from "@jewellery/shared";
+import { MAX_MODES_PER_RECEIPT, MAX_WRITE_OFF_PAISE, MODE_LABEL, formatMoney, newId, parseRateInput, type CustomerResponse, type InvoiceSummary, type PaymentResponse } from "@jewellery/shared";
 import { ApiError } from "../api";
+import { useAuth } from "../auth";
+import { writeOffBalance } from "../settlement/api";
 import CustomerPicker from "../customers/CustomerPicker";
 import { Alert, Field, Modal, btnPrimary, btnSecondary, inputClass } from "../customers/ui";
 import { getApplicable } from "../rates/api";
 import { getLedger } from "../ledger/api";
 import { getSettings } from "../settings/api";
 import { searchInvoices } from "../invoice/api";
+import { openOrdersOf } from "../orders/api";
 import { createPayment } from "./api";
 
 type Props = {
@@ -45,6 +48,10 @@ export default function ReceiveDialog({ customer: fixed, invoice, order, default
   const [extras, setExtras] = useState<ExtraLine[]>([]);
   const [money, setMoney] = useState<{ outstandingPaise: number; advanceHeldPaise: number } | null>(null);
   const [currentDuePaise, setCurrentDuePaise] = useState<number>(invoice?.balanceDuePaise ?? 0);
+  const { can } = useAuth();
+  // Feedback 5 Dec 2026: the customer pays a little less than the bill; the shop accepts the difference as a loss.
+  const [writeOffRest, setWriteOffRest] = useState(false);
+  const [writeOffId] = useState(() => newId());
   useEffect(() => {
     if (invoice) setCurrentDuePaise(invoice.balanceDuePaise);
   }, [invoice?.id, invoice?.balanceDuePaise]);
@@ -54,6 +61,23 @@ export default function ReceiveDialog({ customer: fixed, invoice, order, default
     invoice ? (defaultInvoicePurpose ?? "against_invoices") : "advance",
   );
   const [oldRef, setOldRef] = useState("");
+  // Spec 016b R5: an advance with no order opens a new order automatically, unless the owner picks another choice.
+  const [orderChoice, setOrderChoice] = useState<"new" | "existing" | "none">("new");
+  const [existingOrderId, setExistingOrderId] = useState("");
+  const [openOrders, setOpenOrders] = useState<{ id: string; orderNo: string; description: string }[]>([]
+  );
+  useEffect(() => {
+    setExistingOrderId("");
+    if (!customerId || order || purpose !== "advance") {
+      setOpenOrders([]);
+      return;
+    }
+    let alive = true;
+    openOrdersOf(customerId).then((r) => alive && setOpenOrders(r.items.map((o) => ({ id: o.id, orderNo: o.orderNo, description: o.description })))).catch(() => alive && setOpenOrders([]));
+    return () => {
+      alive = false;
+    };
+  }, [customerId, order?.id, purpose]);
   // Spec 019b C8: cheque details, shown when the mode is cheque.
   const [chequeBank, setChequeBank] = useState("");
   const [chequeDate, setChequeDate] = useState("");
@@ -120,6 +144,9 @@ export default function ReceiveDialog({ customer: fixed, invoice, order, default
     return { rows, leftover: left };
   }, [invoice, purpose, amountPaise, open, manual, manualAmounts]);
 
+  const shortBy =
+    invoice && (purpose === "against_invoices" || purpose === "at_sale") && amountPaise !== null && amountPaise > 0 && amountPaise < currentDuePaise ? currentDuePaise - amountPaise : 0;
+  const canWriteOff = shortBy > 0 && shortBy <= MAX_WRITE_OFF_PAISE && can("payments.refund");
   // The cash limit is about all the cash on this receipt.
   const cashPaise = (mode === "cash" ? (firstPaise ?? 0) : 0) + extras.reduce((n, x, i) => n + (x.mode === "cash" ? (extraPaise[i] ?? 0) : 0), 0);
   const cashWarning = limit !== null && cashPaise > 0 && cashPaise >= limit;
@@ -149,6 +176,12 @@ export default function ReceiveDialog({ customer: fixed, invoice, order, default
       }));
     }
     if (order && purpose === "advance") body.orderId = order.id;
+    if (!order && purpose === "advance" && customerId) {
+      if (orderChoice === "existing") {
+        if (!existingOrderId) return setFieldError("Choose the order, or choose a new order");
+        body.orderId = existingOrderId;
+      } else if (orderChoice === "none") body.noOrder = true;
+    }
     if (purpose === "opening_advance") {
       body.oldReference = oldRef.trim();
       if (order) body.orderId = order.id;
@@ -172,12 +205,22 @@ export default function ReceiveDialog({ customer: fixed, invoice, order, default
     setBusy(true);
     try {
       const res = await createPayment(body);
+      if (invoice && writeOffRest && canWriteOff) {
+        // Payment first, then the write-off of what is still due. If this fails the payment stays saved; pressing Save again
+        // repeats the same payment id (no second payment) and tries the write-off again.
+        try {
+          await writeOffBalance(invoice.id, { id: writeOffId, amountPaise: shortBy, reason: "Short payment accepted" });
+        } catch (e) {
+          setError(`The payment is saved, but the write-off failed: ${e instanceof ApiError ? e.message : "try again"}. Press Save again to retry it.`);
+          return;
+        }
+      }
       const dup = res.warnings.find((w) => w.code === "duplicate_cheque_number");
       if (andAnother) {
         const appliedHere = invoice
           ? res.payment.allocations.filter((a) => !a.reversed && a.invoiceId === invoice.id).reduce((s, a) => s + a.amountPaise, 0)
           : 0;
-        const nextDue = invoice ? Math.max(0, currentDuePaise - appliedHere) : currentDuePaise;
+        const nextDue = invoice ? (writeOffRest && canWriteOff ? 0 : Math.max(0, currentDuePaise - appliedHere)) : currentDuePaise;
         if (invoice) setCurrentDuePaise(nextDue);
         refreshCustomerMoney(customerId);
         setAmountText("");
@@ -354,6 +397,24 @@ export default function ReceiveDialog({ customer: fixed, invoice, order, default
           </fieldset>
         )}
 
+        {!invoice && !order && purpose === "advance" && customerId && (
+          <fieldset className="flex flex-col gap-2 text-sm border border-stone-200 rounded-lg p-3" aria-label="Order for this advance">
+            <legend className="font-medium px-1">Order for this advance</legend>
+            <label className="flex items-center gap-2"><input type="radio" checked={orderChoice === "new"} onChange={() => setOrderChoice("new")} /> New order (automatic number)</label>
+            <label className="flex items-center gap-2">
+              <input type="radio" checked={orderChoice === "existing"} onChange={() => setOrderChoice("existing")} disabled={openOrders.length === 0} />
+              Add to an existing order{openOrders.length === 0 ? " (this customer has no open order)" : ""}
+            </label>
+            {orderChoice === "existing" && openOrders.length > 0 && (
+              <select className={inputClass} value={existingOrderId} onChange={(e) => setExistingOrderId(e.target.value)} aria-label="Existing order">
+                <option value="">Choose the order</option>
+                {openOrders.map((o) => <option key={o.id} value={o.id}>{o.orderNo}{o.description ? ` · ${o.description}` : ""}</option>)}
+              </select>
+            )}
+            <label className="flex items-center gap-2"><input type="radio" checked={orderChoice === "none"} onChange={() => setOrderChoice("none")} /> No order (general advance)</label>
+          </fieldset>
+        )}
+
         {!invoice && purpose === "opening_advance" && (
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Receipt number in the old booklet *"><input className={inputClass} value={oldRef} onChange={(e) => setOldRef(e.target.value)} maxLength={60} /></Field>
@@ -393,6 +454,14 @@ export default function ReceiveDialog({ customer: fixed, invoice, order, default
           </div>
         )}
 
+        {canWriteOff && (
+          <label className="flex items-start gap-2 text-sm bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+            <input type="checkbox" className="mt-1" checked={writeOffRest} onChange={(e) => setWriteOffRest(e.target.checked)} aria-label="Write off the rest as a loss" />
+            <span>
+              Customer pays {formatMoney(amountPaise ?? 0)} of {formatMoney(currentDuePaise)}. Write off the remaining <strong>{formatMoney(shortBy)}</strong> as a loss, so the balance due becomes nil.
+            </span>
+          </label>
+        )}
         {cashWarning && (
           <Alert kind="info">
             <p>Cash of {formatMoney(cashPaise)} is at or above the cash limit of {formatMoney(limit!)}. You can still save it.</p>

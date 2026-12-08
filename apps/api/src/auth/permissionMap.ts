@@ -55,10 +55,20 @@ export const PERMISSION_MAP: Rule[] = [
 
   { method: "GET", path: "/api/orders", permission: "advances.view" },
   { method: "POST", path: "/api/orders", permission: "advances.create" },
+  { method: "GET", path: "/api/orders/reminders", permission: "advances.view" },
   { method: "GET", path: "/api/orders/:id", permission: "advances.view" },
+  // Spec 016b: items, rate lock, final bill and the delivery date. The final bill also needs invoices.create (checked in the handler).
+  { method: "PATCH", path: "/api/orders/:id", permission: "advances.create" },
+  { method: "POST", path: "/api/orders/:id/items", permission: "advances.create" },
+  { method: "PATCH", path: "/api/orders/:id/items/:itemId", permission: "advances.create" },
+  { method: "POST", path: "/api/orders/:id/items/:itemId/remove", permission: "advances.create" },
+  { method: "POST", path: "/api/orders/:id/lock-rates", permission: "advances.create" },
+  { method: "POST", path: "/api/orders/:id/final-bill", permission: "advances.create" },
   { method: "POST", path: "/api/orders/:id/close", permission: "advances.create" },
   { method: "POST", path: "/api/orders/:id/cancel", permission: "advances.cancel" },
   { method: "POST", path: "/api/payments/:id/refunds", permission: "payments.refund" },
+  { method: "GET", path: "/api/payments/:id/refunds", permission: "payments.view" },
+  { method: "GET", path: "/api/refunds/:id", permission: "payments.view" },
   { method: "POST", path: "/api/refunds/:id/reverse", permission: "payments.refund" },
   { method: "GET", path: "/api/customers/:id/advances", permission: "advances.view" },
 
@@ -69,6 +79,8 @@ export const PERMISSION_MAP: Rule[] = [
 
   { method: "GET", path: "/api/invoices/:id/settlement", permission: "invoices.view" },
   { method: "PUT", path: "/api/invoices/:id/settlement", permission: "invoices.edit" },
+  { method: "POST", path: "/api/invoices/:id/writeoffs", permission: "payments.refund" },
+  { method: "POST", path: "/api/invoices/:id/writeoffs/:writeOffId/reverse", permission: "payments.refund" },
   { method: "POST", path: "/api/invoices/:id/advance-allocations", permission: "payments.create" },
   // Spec 019d (credit notes), one permission per route (Q94).
   { method: "GET", path: "/api/credit-notes", permission: "invoices.view" },
@@ -159,6 +171,12 @@ export const PERMISSION_MAP: Rule[] = [
   { method: "POST", path: "/api/karigar/jobs/:id/issues", permission: "karigar.edit" },
   { method: "POST", path: "/api/karigar/jobs/:id/returns", permission: "karigar.edit" },
   { method: "POST", path: "/api/karigar/jobs/:id/close", permission: "karigar.edit" },
+  // Karigar account sheet (hisaab).
+  { method: "GET", path: "/api/karigar/karigars/:id/accounts", permission: "karigar.view" },
+  { method: "POST", path: "/api/karigar/karigars/:id/accounts", permission: "karigar.edit" },
+  { method: "GET", path: "/api/karigar/accounts/:id", permission: "karigar.view" },
+  { method: "PUT", path: "/api/karigar/accounts/:id", permission: "karigar.edit" },
+  { method: "POST", path: "/api/karigar/accounts/:id/void", permission: "karigar.edit" },
 
   { method: "GET", path: "/api/users", permission: "users.manage" },
   { method: "POST", path: "/api/users", permission: "users.manage" },

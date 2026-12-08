@@ -10,6 +10,7 @@ import {
   type OldGoldResponse,
   type PaymentMode,
   type PaymentResponse,
+  type RefundVoucher,
 } from "@jewellery/shared";
 import { Brand, ShopDetails, money, type Header } from "./common";
 import { niceDate } from "./InvoicePrint";
@@ -520,5 +521,140 @@ export function ReceiptSheet({ labels, render }: { labels: string[]; render: (la
         <Fragment key={`${label}-${i}`}>{render(label)}</Fragment>
       ))}
     </>
+  );
+}
+
+const REFUND_MODE_LABEL: Record<RefundVoucher["mode"], string> = { cash: "Cash", upi: "UPI", bank_transfer: "Bank Transfer", cheque: "Cheque" };
+const REFUND_REF_PREFIX: Record<RefundVoucher["mode"], string> = { cash: "Ref:", upi: "Txn:", bank_transfer: "UTR:", cheque: "Cheque No.:" };
+
+/** Refund voucher (feedback 5 Dec 2026) on A5 landscape paper, in the same design as the payment receipt. From stored data only. */
+export function RefundVoucherSheet({ v, header, copyLabel }: { v: RefundVoucher; header: Header; copyLabel: string }) {
+  return (
+    <div className="receipt-a5 receipt-a5--payment">
+      {v.reversed && <div className="void-stamp small">REVERSED</div>}
+      <div className="receipt-col">
+        <div className="receipt-main">
+          <header className="p-header">
+            <div>
+              <Brand header={header} />
+              <ShopDetails header={header} />
+            </div>
+            <div className="p-receipt-title">
+              <div className="p-copy-label">{copyLabel}</div>
+              <h1>Refund Voucher</h1>
+              <div className="p-decorative-rule" />
+              <p>Money Paid Back</p>
+            </div>
+          </header>
+
+          <div className="p-meta">
+            <div className="p-meta-box">
+              <div className="label">Refund Number</div>
+              <div className="value">{v.refundNo ?? "-"}</div>
+            </div>
+            <div className="p-meta-box">
+              <div className="label">Refund Date</div>
+              <div className="value">{niceDate(v.date)}</div>
+            </div>
+          </div>
+
+          <div className="p-customer">
+            <div className="p-customer-head">
+              <div className="p-card-label">Paid To (Customer Details)</div>
+              <div className="p-customer-badge">Refund</div>
+            </div>
+            <div className="p-customer-layout">
+              <div className="p-customer-primary">
+                <div className="p-customer-name">{v.customer.name}</div>
+                <div className="p-customer-address">{v.customer.address || "INDIA"}</div>
+              </div>
+              <div className="p-customer-grid">
+                {v.customer.mobile && (
+                  <div className="p-c-field">
+                    <span className="p-c-label">Contact / Mobile</span>
+                    <span className="p-c-val">{v.customer.mobile}</span>
+                  </div>
+                )}
+                {v.customer.pan && (
+                  <div className="p-c-field">
+                    <span className="p-c-label">PAN Number</span>
+                    <span className="p-c-val">{v.customer.pan}</span>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <div className="p-section-head">
+            <h2>Refund Details</h2>
+            <span>Refund Record</span>
+          </div>
+
+          <table className="p-receipt-table">
+            <thead>
+              <tr>
+                <th style={{ width: "33%" }}>Particular</th>
+                <th style={{ width: "27%" }}>Paid Back By</th>
+                <th style={{ width: "22%" }}>Against Receipt</th>
+                <th className="right" style={{ width: "18%" }}>Amount</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>
+                  <strong>Refund of money received</strong>
+                  {v.orderNo && <div className="p-ref-sub">Order {v.orderNo}</div>}
+                </td>
+                <td>
+                  <span>{REFUND_MODE_LABEL[v.mode]}</span>
+                  {v.reference && (
+                    <div className="p-ref-sub">
+                      {REFUND_REF_PREFIX[v.mode]} {v.reference}
+                    </div>
+                  )}
+                </td>
+                <td>
+                  {v.receiptNo ?? "-"}
+                  <div className="p-ref-sub">dated {niceDate(v.receiptDate)}</div>
+                </td>
+                <td className="right">{money(v.amountPaise)}</td>
+              </tr>
+            </tbody>
+          </table>
+
+          <div className="p-pay-amount-card">
+            <div>
+              <div className="p-pay-amount-label">Total Amount Refunded</div>
+              <div className="p-pay-amount-main">
+                <span className="currency">₹</span>
+                <span className="figure">{formatMoney(v.amountPaise).replace(/^₹\s*/, "")}</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="p-amount-words">
+            <div className="p-words-title">Amount in Words</div>
+            <div className="p-words-text">{amountInWords(v.amountPaise)}</div>
+          </div>
+
+          {v.remarks && (
+            <div className="p-remarks">
+              <div className="p-remarks-title">Remarks</div>
+              <div className="p-remarks-text">{v.remarks}</div>
+            </div>
+          )}
+        </div>
+
+        <footer className="receipt-foot">
+          <div className="p-footer-disclaimer">Refund voucher acknowledges money paid back to the customer; it is not a tax invoice.</div>
+          <div className="p-signature">
+            <div className="p-signature-line">Customer's Signature</div>
+          </div>
+          <div className="p-signature">
+            <div className="p-signature-line">Authorised Signatory</div>
+          </div>
+        </footer>
+      </div>
+    </div>
   );
 }

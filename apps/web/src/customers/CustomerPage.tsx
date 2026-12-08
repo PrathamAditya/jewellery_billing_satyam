@@ -6,6 +6,7 @@ import { getCustomer, getHistory, restoreCustomer, revealAadhaar, voidCustomer }
 import { Alert, Field, Modal, btnPrimary, btnSecondary, inputClass, pcOnly } from "./ui";
 import { useAuth } from "../auth";
 import LedgerTab from "../ledger/LedgerTab";
+import WhatsAppLink from "../whatsapp/WhatsAppLink";
 
 type Tab = "details" | "history" | "ledger";
 
@@ -50,6 +51,11 @@ function Details({ c }: { c: CustomerResponse }) {
       {row("Customer no.", c.customerNo)}
       {row("Name", c.name)}
       {row("Mobile", c.mobile)}
+      {c.mobile && (
+        <div className="py-1 border-b border-stone-100 text-sm">
+          <WhatsAppLink phone={c.mobile} text={`Namaste ${c.name},`} label="Message on WhatsApp" compact />
+        </div>
+      )}
       {row("Alternate mobile", c.altMobile)}
       {row("Address", c.address)}
       {row("City", c.city)}

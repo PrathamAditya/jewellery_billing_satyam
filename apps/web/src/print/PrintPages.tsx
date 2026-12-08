@@ -1,13 +1,14 @@
 import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
-import { copyOrder, type CreditNoteDetail, type InvoiceResponse, type OldGoldResponse, type PaymentResponse, type SettingsSnapshot, type SettlementResponse } from "@jewellery/shared";
+import { copyOrder, type RefundVoucher, type CreditNoteDetail, type InvoiceResponse, type OldGoldResponse, type PaymentResponse, type SettingsSnapshot, type SettlementResponse } from "@jewellery/shared";
 import { api, ApiError } from "../api";
 import { btnPrimary, btnSecondary, inputClass } from "../customers/ui";
 import { navigate } from "../router";
 import BusinessBanner from "../settings/BusinessBanner";
 import { applyTheme } from "../theme";
 import { InvoiceSheets } from "./InvoicePrint";
-import { OldGoldSheets, PaymentReceipt, ReceiptSheet } from "./ReceiptPrint";
+import { OldGoldSheets, PaymentReceipt, ReceiptSheet, RefundVoucherSheet } from "./ReceiptPrint";
 import { CreditNoteSheet } from "./CreditNotePrint";
+import { HisaabPrintPage } from "./HisaabPrint";
 import type { Header } from "./common";
 import "./fonts";
 
@@ -34,6 +35,8 @@ export function PrintRoute({ path }: { path: string }) {
   if (kind === "payment" && id) return <PaymentPrintPage id={id} />;
   if (kind === "old-gold" && id) return <OldGoldPrintPage id={id} />;
   if (kind === "credit-note" && id) return <CreditNotePrintPage id={id} />;
+  if (kind === "refund" && id) return <RefundPrintPage id={id} />;
+  if (kind === "karigar-hisaab" && id) return <HisaabPrintPage id={id} />;
   return <Message text="Nothing to print here." backTo="/" />;
 }
 
@@ -116,6 +119,41 @@ function PaymentPrintPage({ id }: { id: string }) {
       <Toolbar backTo={`/payments/${id}`} choice={choice} onChoice={setChoice} labels={data.header.texts.copyLabels} onPrint={() => window.print()} hint="A5 landscape paper, scale 100%, margins none." />
       <div className="print-stage">
         <ReceiptSheet labels={copies} render={(label) => <PaymentReceipt p={data.p} header={data.header} copyLabel={label} />} />
+      </div>
+    </>
+  );
+}
+
+function RefundPrintPage({ id }: { id: string }) {
+  const [data, setData] = useState<{ v: RefundVoucher; header: Header } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [choice, setChoice] = useState<Choice>("first");
+
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const v = await api<RefundVoucher>(`/api/refunds/${id}`);
+        const header = await api<SettingsSnapshot>("/api/settings");
+        if (alive) setData({ v, header });
+      } catch (e) {
+        if (alive) setError(messageOf(e));
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [id]);
+
+  if (error) return <Message text={error} backTo="/payments" />;
+  if (!data) return <Message text="Loading..." />;
+  const copies = copyOrder(data.header.texts.copyLabels, choice);
+  return (
+    <>
+      <style>{`@media print { @page { size: A5 landscape; margin: 0; } }`}</style>
+      <Toolbar backTo={`/payments/${data.v.paymentId}`} choice={choice} onChoice={setChoice} labels={data.header.texts.copyLabels} onPrint={() => window.print()} hint="A5 landscape paper, scale 100%, margins none." />
+      <div className="print-stage">
+        <ReceiptSheet labels={copies} render={(label) => <RefundVoucherSheet v={data.v} header={data.header} copyLabel={label} />} />
       </div>
     </>
   );
